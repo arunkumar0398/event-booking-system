@@ -1,5 +1,11 @@
 # Event Booking System · assessment review
 
+## Verification checkpoint · 20 December 2026
+
+At 19:34 IST approximately, the deployed health endpoint returned HTTP 200 with `{"status":"ok"}` and revision `95fed9868887159db89dddd955b2a18f7957370d`. An earlier request returned a Render 502 with `x-render-routing: no-deploy` during startup. Swagger and event listing subsequently returned 200. This is a point-in-time check.
+
+The repository API reported public visibility. Anonymous reviewer access was not independently tested. Both booking modes passed 15/15 local tests against separate fresh disposable PostgreSQL databases. No additional inbox delivery or submission was performed. The saved guided rehearsal uses local execution and previously measured benchmarks. The final face-and-screen submission remains on hold.
+
 Initially reviewed application revision [1d316a4](https://github.com/arunkumar0398/event-booking-system/commit/1d316a4a3cb53aed04dc825050eac73f016e7053) on 20 December 2026. This is a second pass by the implementation assistant. It includes code inspection, a fresh local test run and recalculation from saved measurements. No new hosted stress run or inbox delivery was performed for this review.
 
 **Decision** — The strongest evidence is the paired admission experiment. The application is demonstrable with a controlled inbox. General email delivery and the recorded submission remain incomplete.
