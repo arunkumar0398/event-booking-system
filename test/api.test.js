@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {readFile} from 'node:fs/promises';
+import bcrypt from 'bcryptjs';
+import {pool} from '../src/db.js';
+
+test('roles, concurrent inventory and retry protection', async () => {
+  if (!process.env.DATABASE_URL) throw new Error('Use a disposable DATABASE_URL');
+  await pool.query(await readFile('schema.sql','utf8'));
+  const password='test-password-123';
+  await pool.query("INSERT INTO users(email,password_hash,role) VALUES('organizer@example.com',$1,'organizer')",[await bcrypt.hash(password,10)]);
+  const child=spawn(process.execPath,['src/server.js'],{env:{...process.env,PORT:'3199',JWT_SECRET:'test-only-secret-for-integration-tests'},stdio:'ignore'});
+  const base='http://127.0.0.1:3199';
+  const call=async(path,body,token,key)=>{
+    const r=await fetch(base+'/api'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(key?{'Idempotency-Key':key}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    return {status:r.status,body:await r.json()};
+  };
+  try {
+    for(let i=0;i<60;i++){try{await fetch(base+'/health');break;}catch{await new Promise(r=>setTimeout(r,100));}}
+    const org=(await call('/auth/login',{email:'organizer@example.com',password})).body.token;
+    assert.equal((await call('/auth/register',{email:'customer@example.com',password})).status,201);
+    const customer=(await call('/auth/login',{email:'customer@example.com',password})).body.token;
+    const event={title:'Test event',starts_at:'2030-01-01T12:00:00Z',capacity:5};
+    assert.equal((await call('/events',event,customer)).status,403);
+    const created=await call('/events',event,org);
+    assert.equal(created.status,201);
+    const path='/events/'+created.body.id+'/bookings';
+    assert.equal((await call(path,{quantity:1},org)).status,403);
+    const retries=await Promise.all(Array.from({length:5},()=>call(path,{quantity:1},customer,'same-key')));
+    assert.equal(retries.filter(r=>r.status===201).length,1);
+    assert.equal(new Set(retries.map(r=>r.body.id)).size,1);
+    const results=await Promise.all(Array.from({length:12},()=>call(path,{quantity:1},customer)));
+    assert.equal(results.filter(r=>r.status===201).length,4);
+    assert.equal(results.filter(r=>r.status===409).length,8);
+    assert.equal((await pool.query('SELECT remaining FROM events WHERE id=$1',[created.body.id])).rows[0].remaining,0);
+    assert.equal(Number((await pool.query('SELECT count(*) FROM jobs')).rows[0].count),5);
+  } finally {child.kill();await pool.end();}
+});
