@@ -1,14 +1,55 @@
-import {processJob} from './worker.js';
-import express from 'express';
-import {pool} from './db.js';
-import {router} from './routes.js';
-if (!process.env.JWT_SECRET || !process.env.DATABASE_URL) throw new Error('JWT_SECRET and DATABASE_URL required');
-const app=express();
-app.use(express.json({limit:'32kb'}));
-app.get('/health',async (_req,res)=>{await pool.query('SELECT 1');res.json({status:'ok'});});
-app.use('/api',router);
-app.use((err,_req,res,_next)=>{console.error(err.message);res.status(err.name==='ZodError'?400:err.code==='23505'?409:err.status||500).json({error:err.status?err.message:'Internal server error'});});
-app.listen(process.env.PORT||3000,async()=>{try{const {verifyEmail}=await import('./verify-email.js');await verifyEmail();const {liveBenchmark}=await import('./live-benchmark.js');await liveBenchmark();}catch(e){console.error('Email verification:',e.message);}});
+import { processJob } from "./worker.js";
+import express from "express";
+import { pool } from "./db.js";
+import { router } from "./routes.js";
+if (!process.env.JWT_SECRET || !process.env.DATABASE_URL)
+  throw new Error("JWT_SECRET and DATABASE_URL required");
+const app = express();
+app.use(express.json({ limit: "32kb" }));
+app.get("/health", async (_req, res) => {
+  await pool.query("SELECT 1");
+  res.json({ status: "ok" });
+});
+app.use("/api", router);
+app.use((err, _req, res, _next) => {
+  if (err.name === "ZodError")
+    return res
+      .status(400)
+      .json({
+        error: "Invalid request",
+        fields: err.issues.map((i) => i.path.join(".")),
+      });
+  console.error(err.message);
+  res
+    .status(
+      err.name === "ZodError"
+        ? 400
+        : err.code === "23505"
+          ? 409
+          : err.status || 500,
+    )
+    .json({ error: err.status ? err.message : "Internal server error" });
+});
+app.listen(process.env.PORT || 3000, async () => {
+  try {
+    const { verifyEmail } = await import("./verify-email.js");
+    await verifyEmail();
+    const { liveBenchmark } = await import("./live-benchmark.js");
+    await liveBenchmark();
+  } catch (e) {
+    console.error("Email verification:", e.message);
+  }
+});
 
-let busy=false;
-setInterval(async()=>{if(busy)return;busy=true;try{await processJob();}catch(e){console.error(e.message);}finally{busy=false;}},1000);
+let busy = false;
+setInterval(async () => {
+  if (busy) return;
+  busy = true;
+  try {
+    await processJob();
+  } catch (e) {
+    console.error(e.message);
+  } finally {
+    busy = false;
+  }
+}, 1000);

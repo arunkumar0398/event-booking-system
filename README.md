@@ -9,9 +9,12 @@ Use Node.js 22 or later and PostgreSQL. Install dependencies with `npm install`.
 ## API
 
 - POST /api/auth/register and /api/auth/login accept email and password. Registration creates customers.
-- GET /api/events lists events.
+- GET /api/auth/me returns the signed-in profile.
+- GET /api/events lists non-cancelled events with q (title substring), limit (1–100) and offset. GET /api/events/:id includes cancellation status.
+- GET /api/events/:id/bookings lists bookings for the owning organizer.
+- DELETE /api/events/:id cancels the event and preserves booking history. New bookings return 409. Changes and cancellations enqueue one notice per distinct booked email.
 - POST /api/events creates an organizer event with title, starts_at and capacity.
-- PATCH /api/events/:id changes the owner's event title.
+- PATCH /api/events/:id allows the owner to change title, venue, description, future starts_at or capacity. The event row is locked so capacity cannot fall below sold inventory during concurrent bookings.
 - POST /api/events/:id/bookings accepts quantity and an optional Idempotency-Key header.
 - GET /api/bookings/me lists the customer's bookings.
 - GET /health checks database connectivity.
@@ -47,7 +50,7 @@ See comparison.json for a single run of scripts/benchmark.js on local Node 24 an
 
 All requests returned 201 and inventory reconciled at each stage. No dropped requests were observed. At 1000 the optimized run was slower. These single bursts cannot establish sustained capacity or a failure threshold. The hosted extended test below records observed request failures.
 
-The baseline locks and reads the event before updating inventory. Set BOOKING_MODE=optimized to use a conditional inventory update and remove one database round trip. Run the benchmark against a fresh disposable database with DATABASE_URL set. It creates schema and test data. Both modes use the same host and workload. The optimized route currently returns 409 for a missing event as well as insufficient inventory.
+The baseline locks and reads the event before updating inventory. Set BOOKING_MODE=optimized to use a conditional inventory update and remove one database round trip. Run the benchmark against a fresh disposable database with DATABASE_URL set. It creates schema and test data. Both modes use the same host and workload. Both modes return 404 for missing events and 409 for expired, cancelled or insufficient inventory. Measurements predate these validation changes.
 
 ## Render deployment
 
