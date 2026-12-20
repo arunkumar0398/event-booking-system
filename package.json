@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node src/migrate.js && node src/server.js",
     "test": "node --test"
   },
   "dependencies": {
