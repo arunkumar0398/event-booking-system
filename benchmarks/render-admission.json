@@ -1,0 +1,159 @@
+{
+  "rows": [
+    {
+      "round": 1,
+      "mode": "optimized",
+      "size": 250,
+      "counts": {
+        "201": 203,
+        "500": 47
+      },
+      "metrics": {
+        "gate": "control",
+        "samples": 250,
+        "reasons": {
+          "pool_timeout": 47
+        },
+        "poolP95": 5001,
+        "queueP95": 0,
+        "peakWaiters": 239
+      },
+      "p50": 6155,
+      "p95": 7602,
+      "p99": 8014,
+      "initial": 203,
+      "settled": 203,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 1,
+      "mode": "optimized",
+      "size": 250,
+      "counts": {
+        "201": 250
+      },
+      "metrics": {
+        "gate": "bounded",
+        "samples": 250,
+        "reasons": {},
+        "poolP95": 0,
+        "queueP95": 5911,
+        "peakWaiters": 0
+      },
+      "p50": 6141,
+      "p95": 8509,
+      "p99": 8700,
+      "initial": 250,
+      "settled": 250,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 2,
+      "mode": "optimized",
+      "size": 250,
+      "counts": {
+        "201": 250
+      },
+      "metrics": {
+        "gate": "bounded",
+        "samples": 250,
+        "reasons": {},
+        "poolP95": 0,
+        "queueP95": 4950,
+        "peakWaiters": 0
+      },
+      "p50": 6238,
+      "p95": 7947,
+      "p99": 8297,
+      "initial": 250,
+      "settled": 250,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 2,
+      "mode": "optimized",
+      "size": 250,
+      "counts": {
+        "201": 196,
+        "500": 54
+      },
+      "metrics": {
+        "gate": "control",
+        "samples": 250,
+        "reasons": {
+          "pool_timeout": 54
+        },
+        "poolP95": 5004,
+        "queueP95": 0,
+        "peakWaiters": 238
+      },
+      "p50": 5954,
+      "p95": 7699,
+      "p99": 8001,
+      "initial": 196,
+      "settled": 196,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 3,
+      "mode": "optimized",
+      "size": 250,
+      "counts": {
+        "201": 223,
+        "500": 27
+      },
+      "metrics": {
+        "gate": "control",
+        "samples": 250,
+        "reasons": {
+          "pool_timeout": 27
+        },
+        "poolP95": 5088,
+        "queueP95": 0,
+        "peakWaiters": 227
+      },
+      "p50": 6645,
+      "p95": 8698,
+      "p99": 9046,
+      "initial": 223,
+      "settled": 223,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 3,
+      "mode": "optimized",
+      "size": 250,
+      "counts": {
+        "201": 250
+      },
+      "metrics": {
+        "gate": "bounded",
+        "samples": 250,
+        "reasons": {},
+        "poolP95": 0,
+        "queueP95": 5238,
+        "peakWaiters": 0
+      },
+      "p50": 5849,
+      "p95": 7756,
+      "p99": 8091,
+      "initial": 250,
+      "settled": 250,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    }
+  ],
+  "cleaned": true,
+  "exit": 0
+}

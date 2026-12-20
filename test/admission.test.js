@@ -35,3 +35,16 @@ test('pool timeout yields retry header and returns permits',async()=>{
     assert.equal(res.locals.booking.reason,'pool_timeout');
   }
 });
+test('default limits allow eight active and 256 waiting',async()=>{
+  const gate=createGate();
+  const running=await Promise.all(Array.from({length:8},()=>gate(new EventEmitter())));
+  const order=[];
+  const pending=Array.from({length:256},(_,i)=>gate(new EventEmitter()).then(done=>{
+    order.push(i);
+    done();
+  }));
+  await assert.rejects(gate(new EventEmitter()),{reason:'full'});
+  running.forEach(done=>done());
+  await Promise.all(pending);
+  assert.deepEqual(order,Array.from({length:256},(_,i)=>i));
+});

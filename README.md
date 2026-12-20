@@ -16,7 +16,30 @@ Express and PostgreSQL backend for organizers and customers.
 | Deployment | [API docs](https://event-booking-system-c3mw.onrender.com/docs/) and [CI](https://github.com/arunkumar0398/event-booking-system/actions) | Check X-Revision on /health against main |
 | Recording and submission | External deliverables | On hold |
 
-### Repeated hosted burst measurements
+## Booking admission and overload
+
+After authentication, rate limiting and validation, each API process allows eight active booking transactions. This limits booking demand on the ten-connection pool, leaving room for other work when the pool is otherwise idle. Up to 256 additional requests wait in FIFO order for at most ten seconds. The queue size accommodates a 250-request burst while bounding memory. The deadline allows time for the five-second database acquisition window, but does not guarantee completion within a 15-second client timeout. Requests that disconnect while queued are removed. Transactions already in progress may commit after the client leaves.
+
+A full queue, expired admission deadline or acquisition failure returns HTTP 503 with Retry-After of two seconds. Retry with jitter and the original Idempotency-Key. HTTP 429 remains the separate customer rate limit. PostgreSQL still enforces inventory and idempotency. The queue is process-local and shared across events, so one popular event can delay others. Admission can trade database wait time for API wait time. Measure successful responses and total latency together.
+
+Enable REQUEST_LOGS=true to inspect booking.queueMs, booking.poolMs, booking.waiting and booking.reason. The waiting count is sampled just before acquisition. A pool_timeout means the pg pool reported its pending connection deadline. Other connection errors are classified separately. These measurements do not isolate database row-lock wait time.
+
+### Paired Render measurements
+
+Run `node scripts/isolated.js --admission` with DATABASE_URL in a disposable environment. Revision 46a95a0 ran three paired 250-customer bursts with identical optimized booking SQL, alternating order. The control bypassed admission and retained the former HTTP 500 behavior for acquisition failures. The bounded variant used the deployed gate. Both used distinct signed identities, the loopback router and isolated outbox writes on shared Render infrastructure. The trial endpoint and startup hook were temporary. See [raw results](benchmarks/render-admission.json).
+
+| Round | Admission | HTTP 201 | HTTP 500 | Pool p95 ms | Queue p95 ms | Total p95 ms |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | control | 203 | 47 | 5001 | 0 | 7602 |
+| 1 | bounded | 250 | 0 | 0 | 5911 | 8509 |
+| 2 | bounded | 250 | 0 | 0 | 4950 | 7947 |
+| 2 | control | 196 | 54 | 5004 | 0 | 7699 |
+| 3 | control | 223 | 27 | 5088 | 0 | 8698 |
+| 3 | bounded | 250 | 0 | 0 | 5238 | 7756 |
+
+The control completed 622/750 requests (82.9%). All 128 HTTP 500s in this trial matched pending pool acquisition timeouts. Bounded admission completed 750/750 (100%), with zero observed pool waiters. The median run p95 for total latency rose from 7,699 to 7,947 ms (+3.2%). Control latency includes failed requests. Zero milliseconds indicates rounding. The main gain was completion rate. All six inventory checks matched, and the trial schema was removed. This validates bursts of 250 in these conditions. It establishes neither a maximum nor a public-network guarantee.
+
+### Earlier hosted bursts before admission
 
 ![HTTP 201 success by concurrency](benchmarks/render-bursts.svg)
 

@@ -1136,6 +1136,18 @@
           },
           "429": {
             "description": "Request limit reached. See Retry-After in seconds."
+          },
+          "503": {
+            "description": "Booking queue full, admission deadline exceeded or database connection unavailable. Retry with the original Idempotency-Key after the indicated delay.",
+            "headers": {
+              "Retry-After": {
+                "description": "Delay in seconds",
+                "schema": {
+                  "type": "integer",
+                  "example": 2
+                }
+              }
+            }
           }
         },
         "security": [
