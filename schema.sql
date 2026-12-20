@@ -1,0 +1,5 @@
+CREATE TABLE users(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text UNIQUE NOT NULL, password_hash text NOT NULL, role text NOT NULL CHECK(role IN ('organizer','customer')));
+CREATE TABLE events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organizer_id uuid NOT NULL REFERENCES users, title text NOT NULL, starts_at timestamptz NOT NULL, capacity int NOT NULL CHECK(capacity>0), remaining int NOT NULL CHECK(remaining>=0 AND remaining<=capacity));
+CREATE TABLE bookings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), event_id uuid NOT NULL REFERENCES events, customer_id uuid NOT NULL REFERENCES users, quantity int NOT NULL CHECK(quantity>0), created_at timestamptz DEFAULT now());
+CREATE INDEX bookings_event ON bookings(event_id);
+CREATE TABLE jobs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), recipient text NOT NULL, subject text NOT NULL, body text NOT NULL, attempts int NOT NULL DEFAULT 0, available_at timestamptz NOT NULL DEFAULT now(), sent_at timestamptz);
