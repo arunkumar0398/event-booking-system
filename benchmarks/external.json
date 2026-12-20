@@ -1,0 +1,68 @@
+{
+  "revision": "d41eece",
+  "stages": [
+    {
+      "n": 10,
+      "seconds": 4.679,
+      "counts": {
+        "201": 10
+      },
+      "p95": 4.641292
+    },
+    {
+      "n": 100,
+      "seconds": 5.552,
+      "counts": {
+        "201": 100
+      },
+      "p95": 5.340917
+    },
+    {
+      "n": 250,
+      "seconds": 9.132,
+      "counts": {
+        "201": 250
+      },
+      "p95": 8.889644
+    },
+    {
+      "n": 300,
+      "seconds": 10.441,
+      "counts": {
+        "201": 300
+      },
+      "p95": 10.178823
+    }
+  ],
+  "final": [
+    {
+      "capacity": 10,
+      "remaining": 0,
+      "booked": 10,
+      "customers": 10,
+      "jobs": 660
+    },
+    {
+      "capacity": 100,
+      "remaining": 0,
+      "booked": 100,
+      "customers": 100,
+      "jobs": 660
+    },
+    {
+      "capacity": 250,
+      "remaining": 0,
+      "booked": 250,
+      "customers": 250,
+      "jobs": 660
+    },
+    {
+      "capacity": 300,
+      "remaining": 0,
+      "booked": 300,
+      "customers": 300,
+      "jobs": 660
+    }
+  ],
+  "cleaned": true
+}

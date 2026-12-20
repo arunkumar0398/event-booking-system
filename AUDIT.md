@@ -32,11 +32,11 @@ Initially reviewed application revision [1d316a4](https://github.com/arunkumar03
 
 ![Single-attempt overload curve](benchmarks/overload.svg)
 
-The last five experiments used Render loopback with shared compute. They bypassed external ingress and email sending. Distinct customers were simulated with signed tokens. The latest public-network breaking point remains unknown. The observed 250-customer result is a tested point, not a service guarantee.
+The last five experiments used Render loopback with shared compute. They bypassed external ingress and email sending. Distinct customers were simulated with signed tokens. A subsequent [external HTTPS check](README.md#external-booking-check) completed all four stages through 300 requests. The public-network breaking point remains unknown. The observed 250-customer result is a tested point, not a service guarantee.
 
 ## Findings and recommended order
 
-1. **Delivery coverage.** Use a verified sender and two controlled inboxes. Book twice as A and once as B, then change the venue. Verify three confirmations and one update per inbox. Check the provider and inboxes separately from queue state.
+1. **Delivery coverage.** An optional SendGrid adapter now supports single-sender testing. Use a verified sender and two controlled inboxes. Book twice as A and once as B, then change the venue. Verify three confirmations and one update per inbox. Check the provider and inboxes separately from queue state.
 2. **Change detection fixed.** [Event updates](src/routes.js) now compare supplied fields using PostgreSQL IS DISTINCT FROM under the event row lock. This preserves timestamp precision and distinguishes NULL from text. Tests cover millisecond changes, NULL to literal "null", equivalent timezone offsets and unchanged updates.
 3. **Historical reproducibility.** Current admission changes the original workload. Preserve revision references with recordings and run historical code only against disposable infrastructure. Repeat public traffic from a separate generator with equivalent outbox behavior before asserting a public capacity increase.
 4. **Operational limits.** [Worker leases](src/worker.js) reduce duplicate processing but a crash after provider acceptance can cause a later retry. Stable job IDs help only within provider retention. Web-process sleep delays dispatch. Monitor failed and delayed jobs and check provider history before manual replay.

@@ -110,9 +110,22 @@ The local regression holds an event row lock past a 750 ms client deadline, chec
 
 For higher traffic, monitor connection wait time and row-lock waits separately. The single event inventory row serializes writes. Conditional updates reduce database round trips but cannot remove that contention. Consider bounded admission per event before increasing pool size. Move the worker to separate compute and verify provider rate limits before measuring full delivery throughput.
 
+## External booking check
+
+[Measured results](benchmarks/external.json) from temporary revision d41eece. A separate client used curl in parallel over public HTTPS to Render. A temporary credential protected a test adapter that selected a distinct signed customer per request, assigned a unique key and invoked the booking router against a disposable schema. Each stage used a fresh event and one ticket per request. The router persisted jobs with delivery disabled. No client retries were used. All synthetic data was removed and the adapter was retired.
+
+| Requests launched | HTTP 201 | Client p95 seconds |
+|---:|---:|---:|
+| 10 | 10 | 4.64 |
+| 100 | 100 | 5.34 |
+| 250 | 250 | 8.89 |
+| 300 | 300 | 10.18 |
+
+All 660 bookings reconciled with distinct customers per event, inventory and 660 queued confirmations. One burst per size does not establish peak capacity. Internet transport and connection scheduling spread arrivals. The 300-request success here is compatible with rejections on more concentrated loopback bursts. This adapter bypassed ordinary login and client token provisioning.
+
 ## Setup
 
-Use Node.js 22 or later and PostgreSQL. Install dependencies with `npm install`. Set DATABASE_URL, JWT_SECRET, RESEND_API_KEY and EMAIL_FROM in the environment, then run `npm start`. Startup runs migrations and optional organizer provisioning. Set SEED_EMAIL and SEED_PASSWORD securely to provision the organizer. For local environment files, use `node --env-file=.env` with the individual startup commands in package.json.
+Use Node.js 22 or later and PostgreSQL. Install dependencies with `npm install`. Set DATABASE_URL, JWT_SECRET, the selected provider key and EMAIL_FROM in the environment, then run `npm start`. Startup runs migrations and optional organizer provisioning. Set SEED_EMAIL and SEED_PASSWORD securely to provision the organizer. For local environment files, use `node --env-file=.env` with the individual startup commands in package.json.
 
 ## API
 
@@ -139,7 +152,7 @@ JWT role checks and event ownership restrict mutations. Organizer accounts are c
 
 ## Deployment
 
-Supply DATABASE_URL, JWT_SECRET, RESEND_API_KEY and EMAIL_FROM. Use a verified sender and apply schema.sql before starting the service. The worker runs inside the web process, so hosting sleep can delay mail.
+Supply DATABASE_URL, JWT_SECRET, the selected provider key and EMAIL_FROM. Use a verified sender and apply schema.sql before starting the service. The worker runs inside the web process, so hosting sleep can delay mail.
 
 ## Load testing
 
@@ -164,7 +177,7 @@ The baseline locks and reads the event before updating inventory. Set BOOKING_MO
 
 Live API: https://event-booking-system-c3mw.onrender.com
 
-The health endpoint checks PostgreSQL connectivity. Startup initializes the schema under an advisory lock and optionally provisions an organizer when SEED_EMAIL and SEED_PASSWORD are set. Set RESEND_API_KEY and EMAIL_FROM in Render to enable actual email delivery. Configure a verified sender in Resend. Keep all credentials in environment settings.
+The health endpoint checks PostgreSQL connectivity. Startup initializes the schema under an advisory lock and optionally provisions an organizer when SEED_EMAIL and SEED_PASSWORD are set. Set the selected provider key and EMAIL_FROM in Render to enable actual email delivery. See [provider setup](#email-provider-setup). Keep all credentials in environment settings.
 
 The free database dashboard shows expiry on January 19, 2027. Export or migrate data before expiry if the service must remain available.
 
@@ -219,7 +232,7 @@ flowchart TD
   API --> Auth[JWT and role checks]
   Auth --> DB[(PostgreSQL)]
   DB --> Worker[Leased outbox worker]
-  Worker --> Resend[Resend email API]
+  Worker --> Provider[Resend or SendGrid]
 ```
 
 ```mermaid
@@ -274,7 +287,7 @@ sequenceDiagram
 sequenceDiagram
   Worker->>PostgreSQL: Claim due job with lease
   PostgreSQL-->>Worker: Return payload and release row lock
-  Worker->>Resend: Send with stable job ID
+  Worker->>Provider: Send with stable job ID
   alt Accepted
     Worker->>PostgreSQL: Mark sent if lease token matches
   else Failure
@@ -331,3 +344,19 @@ Both inventory checks passed with no observed failures. Render logged successful
 ### Event change detection
 
 Event updates compare supplied fields using PostgreSQL's typed IS DISTINCT FROM while holding the event row lock. This detects subsecond timestamp changes and distinguishes NULL from text. Equivalent instants with different timezone offsets do not enqueue an update. The API tests cover these cases. Notifications are queued once per distinct booked customer.
+
+## Email provider setup
+
+The worker defaults to Resend. Set EMAIL_PROVIDER=resend, RESEND_API_KEY and EMAIL_FROM for that route. An onboarding sender can deliver only to the account owner. A deployment can instead use [SendGrid Single Sender Verification](https://www.twilio.com/docs/sendgrid/for-developers/sending-email/sender-identity) for testing without DNS access.
+
+1. Verify a sender address you control in SendGrid and confirm it through its inbox. Check account sending eligibility. Use domain authentication for production.
+2. Create a restricted Mail Send key. Store SENDGRID_API_KEY as a secret in Render, set EMAIL_PROVIDER=sendgrid and set EMAIL_FROM to the verified bare email address. Keep VERIFY_EMAIL_TO unset. Save together and redeploy. Never put keys in Git, logs or Postman collections.
+3. Use two controlled customer accounts and a disposable event. Book twice as A with different keys and once as B, then change the venue. Confirm three confirmations and two update messages in the inboxes and compare with provider events. A successful API submission alone cannot prove inbox delivery.
+
+Both providers receive plain text with one recipient per job. Explicit selection prevents switching providers automatically after ambiguous responses. Resend uses an idempotency header. SendGrid custom_args.job_id is for correlation only. A retry after provider acceptance can duplicate SendGrid mail. Review any pending jobs before changing sender or replaying deliveries. Tests inject a simulated provider. The previously verified hosted delivery used Resend.
+
+## Database recovery
+
+The regression workflow uses the PostgreSQL service container's own pg_dump and pg_restore on the disposable CI database. It compares counts and ordered row fingerprints across users, events, bookings and jobs. No production data or archives leave that container. This validates the restore procedure against test data only.
+
+Before the Render database expires, provision a durable destination, pause writes and mail processing for cutover, take an encrypted backup using a matching PostgreSQL client and restore to an empty database with pg_restore --exit-on-error --no-owner --no-acl. Verify counts, remaining inventory, roles and unsent jobs. Switch DATABASE_URL, check readiness and run a controlled smoke test before resuming workers. Retain the original securely until validation finishes. Avoid running two workers against separate copies of the same unsent jobs.

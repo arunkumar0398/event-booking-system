@@ -35,3 +35,20 @@ jobs:
       - run: node --test --experimental-test-coverage
       - run: node src/migrate.js
       - run: node scripts/queue.js status
+      - name: Verify a backup restores into a fresh test database
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec "$PG_CONTAINER" pg_dump -U postgres -Fc -f /tmp/booking.dump test
+          docker exec "$PG_CONTAINER" createdb -U postgres restored
+          docker exec "$PG_CONTAINER" pg_restore -U postgres --exit-on-error -d restored /tmp/booking.dump
+          for table in users events bookings jobs; do
+            fingerprint() {
+              docker exec "$PG_CONTAINER" psql -XAt -v ON_ERROR_STOP=1 -U postgres -d "$1" -c "SELECT count(*),md5(string_agg(row_to_json(t)::text,',' ORDER BY id)) FROM $table t"
+            }
+            before=$(fingerprint test)
+            after=$(fingerprint restored)
+            test -n "$before" && test "$before" = "$after" || exit 1
+            echo "$table restored and matched"
+          done

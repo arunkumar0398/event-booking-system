@@ -1,3 +1,4 @@
+import {sendEmail} from './mail.js';
 import { randomUUID } from 'node:crypto';
 import { pool } from './db.js';
 
@@ -30,28 +31,6 @@ export async function processJob({ db = pool, send = sendEmail } = {}) {
     console.error('Email job failed', job.id, String(error.message).slice(0, 300));
   }
   return true;
-}
-
-async function sendEmail(job) {
-  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM)
-    throw new Error('Email configuration missing');
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY,
-      'Content-Type': 'application/json', 'Idempotency-Key': job.id },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [job.recipient],
-      subject: job.subject, text: job.body }),
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) {
-    const error = new Error('Email provider HTTP ' + response.status);
-    const retry = response.headers.get('retry-after');
-    if (response.status === 429 && retry) {
-      const seconds = /^\d+$/.test(retry) ? Number(retry) : (Date.parse(retry)-Date.now())/1000;
-      if (Number.isFinite(seconds)) error.retrySeconds = Math.min(86400,Math.ceil(seconds));
-    }
-    throw error;
-  }
 }
 
 export async function drainJobs() {

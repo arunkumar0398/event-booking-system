@@ -1,10 +1,12 @@
+import {mailConfig} from './mail.js';
 import {pool} from './db.js';
 import {createHmac} from 'node:crypto';
-// Opt in with VERIFY_EMAIL_TO set to the Resend account inbox. Runs once per recipient.
+// Opt in with VERIFY_EMAIL_TO set to an allowed test inbox. Uses one shared event marker.
 export async function verifyEmail(){
  const email=process.env.VERIFY_EMAIL_TO;
  if(!email)return;
- if(!process.env.RESEND_API_KEY||!process.env.EMAIL_FROM||!process.env.SEED_EMAIL||!process.env.SEED_PASSWORD)throw new Error('Verification configuration missing');
+ mailConfig();
+ if(!process.env.SEED_EMAIL||!process.env.SEED_PASSWORD)throw new Error('Verification configuration missing');
  const marker='Email delivery verification';
  const exists=await pool.query('SELECT id FROM events WHERE title IN ($1,$2) LIMIT 1',[marker,marker+' updated']);
  if(exists.rowCount){console.log('Email verification already created');return;}
