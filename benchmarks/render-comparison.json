@@ -1,0 +1,132 @@
+[
+  {
+    "mode": "baseline",
+    "users": 10,
+    "elapsedMs": 2608,
+    "p95Ms": 2309,
+    "counts": {
+      "201": 10
+    },
+    "inventory": {
+      "remaining": 0,
+      "sold": "10"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 10,
+    "elapsedMs": 657,
+    "p95Ms": 607,
+    "counts": {
+      "201": 10
+    },
+    "inventory": {
+      "remaining": 0,
+      "sold": "10"
+    }
+  },
+  {
+    "mode": "baseline",
+    "users": 25,
+    "elapsedMs": 1343,
+    "p95Ms": 1339,
+    "counts": {
+      "201": 25
+    },
+    "inventory": {
+      "remaining": 0,
+      "sold": "25"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 25,
+    "elapsedMs": 813,
+    "p95Ms": 801,
+    "counts": {
+      "201": 25
+    },
+    "inventory": {
+      "remaining": 0,
+      "sold": "25"
+    }
+  },
+  {
+    "mode": "baseline",
+    "users": 50,
+    "elapsedMs": 2080,
+    "p95Ms": 1993,
+    "counts": {
+      "201": 50
+    },
+    "inventory": {
+      "remaining": 0,
+      "sold": "50"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 50,
+    "elapsedMs": 1416,
+    "p95Ms": 1401,
+    "counts": {
+      "201": 50
+    },
+    "inventory": {
+      "remaining": 0,
+      "sold": "50"
+    }
+  },
+  {
+    "mode": "baseline",
+    "users": 100,
+    "elapsedMs": 4947,
+    "p95Ms": 4566,
+    "counts": {
+      "201": 100
+    },
+    "inventory": {
+      "remaining": 0,
+      "sold": "100"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 100,
+    "elapsedMs": 2950,
+    "p95Ms": 2823,
+    "counts": {
+      "201": 100
+    },
+    "inventory": {
+      "remaining": 0,
+      "sold": "100"
+    }
+  },
+  {
+    "mode": "baseline",
+    "users": 200,
+    "elapsedMs": 9291,
+    "p95Ms": 8806,
+    "counts": {
+      "201": 200
+    },
+    "inventory": {
+      "remaining": 0,
+      "sold": "200"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 200,
+    "elapsedMs": 6202,
+    "p95Ms": 6023,
+    "counts": {
+      "201": 200
+    },
+    "inventory": {
+      "remaining": 0,
+      "sold": "200"
+    }
+  }
+]
