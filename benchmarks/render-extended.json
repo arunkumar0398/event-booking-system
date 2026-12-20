@@ -1,0 +1,56 @@
+[
+  {
+    "mode": "baseline",
+    "users": 300,
+    "counts": {
+      "201": 81,
+      "error": 219
+    },
+    "elapsedMs": 19591,
+    "p95Ms": 15102,
+    "inventory": {
+      "remaining": 9,
+      "sold": "291"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 300,
+    "counts": {
+      "201": 300
+    },
+    "elapsedMs": 13427,
+    "p95Ms": 12827,
+    "inventory": {
+      "remaining": 0,
+      "sold": "300"
+    }
+  },
+  {
+    "mode": "baseline",
+    "users": 500,
+    "counts": {
+      "201": 86,
+      "error": 414
+    },
+    "elapsedMs": 24166,
+    "p95Ms": 15694,
+    "inventory": {
+      "remaining": 9,
+      "sold": "491"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 500,
+    "counts": {
+      "error": 500
+    },
+    "elapsedMs": 18394,
+    "p95Ms": 17105,
+    "inventory": {
+      "remaining": 500,
+      "sold": "0"
+    }
+  }
+]
