@@ -86,3 +86,16 @@ The hosted comparison is recorded in benchmarks/render-comparison.json. It ran o
 At 200 requests p95 improved by 31.6%. All requests returned 201 and inventory reconciled. No request drops were observed within this bounded test. The first run at 10 may include warmup effects. Repeat sustained tests on an isolated deployment to establish the actual failure threshold. Render's free instance can sleep and measurements vary.
 
 Production booking mode is set with BOOKING_MODE=optimized. BENCHMARK_ENABLED must remain false or unset outside a controlled run. The opt-in runner creates test records and logs results. Remove VERIFY_EMAIL_TO after the one-time email check.
+
+## Extended hosted stress test
+
+The extended run is in benchmarks/render-extended.json. Requests used a 15-second abort timeout. The error bucket includes fetch exceptions, so it cannot distinguish network errors from timeouts. The results were collected on the free Render service against its public URL.
+
+| Requests | Baseline 201 / errors | Optimized 201 / errors | Baseline p95 | Optimized p95 |
+|---:|---:|---:|---:|---:|
+| 300 | 81 / 219 | 300 / 0 | 15102 ms | 12827 ms |
+| 500 | 86 / 414 | 0 / 500 | 15694 ms | 17105 ms |
+
+The first tested stage with errors was 300 for baseline and 500 for optimized. These are observed burst results, not precise capacity limits. At 300 the optimized version returned all 300 successes. Some requests committed after the client stopped waiting. The inventory snapshots in the JSON were taken immediately after responses and can lag ongoing transactions. Retrying with the same idempotency key is essential.
+
+This test excludes email jobs and uses one customer identity. The hosted load generator shares resources with the API. A separate load generator, repeated runs, sustained traffic and event-update load would provide stronger capacity evidence. Benchmark access has been disabled following the run.
