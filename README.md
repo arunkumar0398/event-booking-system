@@ -34,10 +34,6 @@ Render configuration is in render.yaml. Supply DATABASE_URL, JWT_SECRET, RESEND_
 
 Run `node scripts/stress.js` with BASE_URL, EVENT_ID, TOKEN, USERS and REQUESTS set. Use a disposable event with sufficient capacity. The script sends concurrent requests using one customer token and reports status counts and p95 latency. Each worker sends REQUESTS sequential requests. Distinct user testing and inventory reconciliation are still needed.
 
-## Status
-
-Initial implementation committed. Deployment, database integration tests, real email delivery and benchmark results remain unverified. No optimized version has been measured yet.
-
 ## Measured local comparison
 
 See comparison.json for a single run of scripts/benchmark.js on local Node 24 and PostgreSQL 19. Each stage fires one simultaneous request per simulated user using a single customer identity with unique idempotency keys. The worker has no email credentials during the benchmark. Jobs are persisted. These measurements include the load generator and API sharing one machine.
@@ -49,13 +45,9 @@ See comparison.json for a single run of scripts/benchmark.js on local Node 24 an
 | 500 | 1749 ms | 1136 ms |
 | 1000 | 2201 ms | 3097 ms |
 
-All requests returned 201 and inventory reconciled at each stage. No dropped requests were observed. At 1000 the optimized run was slower. These single bursts cannot establish sustained capacity or a failure threshold. The assessment still requires finding degradation with dropped requests on an authorized deployed test environment.
+All requests returned 201 and inventory reconciled at each stage. No dropped requests were observed. At 1000 the optimized run was slower. These single bursts cannot establish sustained capacity or a failure threshold. The hosted extended test below records observed request failures.
 
 The baseline locks and reads the event before updating inventory. Set BOOKING_MODE=optimized to use a conditional inventory update and remove one database round trip. Run the benchmark against a fresh disposable database with DATABASE_URL set. It creates schema and test data. Both modes use the same host and workload. The optimized route currently returns 409 for a missing event as well as insufficient inventory.
-
-## Remaining work
-
-Provision hosting, PostgreSQL and a verified email sender. Apply the schema and seed an organizer securely. Verify real email receipt for bookings and event updates. Run deployed load tests within hosting limits, including event updates and sustained traffic. Record the required face-and-screen English demo and submit the form.
 
 ## Render deployment
 
@@ -67,7 +59,7 @@ The free database dashboard shows expiry on January 19, 2027. Export or migrate 
 
 Run scripts/live-check.js with BASE_URL, ORGANIZER_EMAIL, ORGANIZER_PASSWORD, CUSTOMER_EMAIL and CUSTOMER_PASSWORD set securely. Register the customer first using an inbox you control. The script creates an event, books a ticket, retries and updates the event. It leaves demo records and queues notification jobs. Verify both emails in the inbox after configuring the provider.
 
-Local benchmarks and limitations are documented above. Deployed load testing and the face-and-screen recording remain outstanding.
+Local and hosted benchmark results are documented below. The face-and-screen recording and assessment submission remain outstanding.
 
 ## Hosted verification
 
@@ -83,7 +75,7 @@ The hosted comparison is recorded in benchmarks/render-comparison.json. It ran o
 | 100 | 4566 ms | 2823 ms |
 | 200 | 8806 ms | 6023 ms |
 
-At 200 requests p95 improved by 31.6%. All requests returned 201 and inventory reconciled. No request drops were observed within this bounded test. The first run at 10 may include warmup effects. Repeat sustained tests on an isolated deployment to establish the actual failure threshold. Render's free instance can sleep and measurements vary.
+At 200 requests p95 improved by 31.6%. All requests returned 201 and inventory reconciled. No request drops were observed within this bounded test. The first run at 10 may include warmup effects. Repeat sustained tests on an isolated deployment to refine capacity estimates. Render's free instance can sleep and measurements vary.
 
 Production booking mode is set with BOOKING_MODE=optimized. BENCHMARK_ENABLED must remain false or unset outside a controlled run. The opt-in runner creates test records and logs results. Remove VERIFY_EMAIL_TO after the one-time email check.
 
