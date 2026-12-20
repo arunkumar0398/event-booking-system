@@ -200,3 +200,22 @@ The baseline median was 506 bookings/s with a median run p95 of 33 ms. The optim
 Node 24 local test coverage across loaded source files was 83.00% of lines in baseline mode and 82.63% in optimized mode. Each mode passed the API, limiter and worker suites. The migration also ran twice over an older jobs table with one pending row and retained the row. The worker test injects failures and checks retry timing, expired lease recovery and terminal failures. The API test verifies one queued notification per distinct customer across repeated bookings. A queued message does not guarantee delivery.
 
 Run `DISPOSABLE_DB=yes node scripts/queue-benchmark.js` on a migrated local disposable database. Four consumers drained 1,000 unique jobs in 2.789 seconds with a simulated 10 ms send, or 359 jobs/s. The [queue benchmark](benchmarks/queue.json) bypasses the production polling delay and provider. The web worker processes at most 40 per polling cycle and provider rate limits may lower delivery throughput.
+
+## Customer history query profile
+
+GET /api/bookings/me filters on customer_id. The existing partial idempotency index excludes bookings without keys. A separate B-tree on (customer_id, created_at) includes every booking and supports future chronological scans. It adds storage and index maintenance on inserts. Current responses retain unspecified ordering.
+
+Run `DISPOSABLE_DB=yes node scripts/profile.js` after migration on disposable PostgreSQL at 127.0.0.1. A temporary table holds 100,000 synthetic bookings across 1,000 customers. Seven EXPLAIN ANALYZE executions per variant returned 100 rows each. The first local median fell from 6.808 ms for a sequential scan to 0.040 ms for a bitmap heap scan. A repeat measured 8.304 and 0.044 ms. These are database execution times on synthetic data. Network, authentication and serialization are excluded. See [initial plans](benchmarks/profile.jsonl). The startup migration builds the index synchronously. For a large existing installation, prebuild it concurrently outside the migration transaction to avoid blocking writes.
+
+## Render multi-customer trial
+
+The temporary deployment at 0cf04d3 started a separate loopback Express process using the booking router on the Render host. Its generated PostgreSQL schema had its own users, events, bookings and outbox. Both stages shared compute and PostgreSQL infrastructure with the service. No external mail was sent by the trial. The startup trigger was temporary. Use `node scripts/isolated.js` only in a disposable environment with DATABASE_URL and schema creation privileges.
+
+Each stage used 60 distinct customer tokens and one organizer for 60 seconds, including outbox writes. Customers paused 500 ms after each response and the organizer paused two seconds. Latency combines bookings and updates. Throughput includes final requests completing. This single baseline-first comparison excludes public ingress, login, email processing and public server middleware. It measures a paced workload and cannot establish the maximum user count. The earlier public burst results used a different workload.
+
+| Mode | Bookings | Updates | Elapsed ms | Bookings/s | p50 ms | p95 ms | p99 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline | 2168 | 18 | 62168 | 35 | 1094 | 1980 | 3396 |
+| Optimized | 2401 | 20 | 61150 | 39 | 898 | 1799 | 2899 |
+
+Both inventory checks passed with no observed failures. Render logged successful schema cleanup and exit code zero. The optimized stage completed 10.7% more bookings and reduced combined p95 by 9.1%. Variation between runs remains unmeasured on this host.

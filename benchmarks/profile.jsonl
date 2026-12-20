@@ -1,0 +1,2 @@
+{"stage":"before","scan":"Seq Scan","rows":100,"medianMs":6.808,"localHits":0}
+{"stage":"after","scan":"Bitmap Heap Scan","rows":100,"medianMs":0.04,"localHits":102}

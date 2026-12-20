@@ -89,16 +89,3 @@ function shutdown(){
 }
 process.once('SIGTERM',shutdown);
 process.once('SIGINT',shutdown);
-
-// Temporary one-deployment validation, removed after collecting measurements.
-import {spawn} from 'node:child_process';
-if(Date.now()<Date.parse('2026-12-20T11:27:30Z') && process.env.RENDER_GIT_COMMIT && process.env.RENDER_EXTERNAL_URL==='https://event-booking-system-c3mw.onrender.com'){
-  setTimeout(()=>{
-    const run=spawn(process.execPath,['scripts/isolated.js'],{
-      env:{PATH:process.env.PATH,DATABASE_URL:process.env.DATABASE_URL},
-      stdio:['ignore','inherit','pipe']
-    });
-    run.stderr.resume();
-    run.on('exit',code=>console.log('ISOLATED_EXIT',code));
-  },12000);
-}

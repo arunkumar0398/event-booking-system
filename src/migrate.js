@@ -20,6 +20,7 @@ try {
     ADD COLUMN IF NOT EXISTS last_error text;
     CREATE INDEX IF NOT EXISTS jobs_pending ON jobs(available_at, id)
       WHERE sent_at IS NULL AND failed_at IS NULL;`);
+  await c.query("CREATE INDEX IF NOT EXISTS bookings_customer_history ON bookings(customer_id,created_at)");
   await c.query("COMMIT");
 } catch (e) {
   await c.query("ROLLBACK");

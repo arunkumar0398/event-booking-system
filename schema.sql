@@ -12,3 +12,4 @@ ALTER TABLE events ADD COLUMN IF NOT EXISTS cancelled_at timestamptz, ADD COLUMN
 ALTER TABLE jobs ADD COLUMN lease_token uuid, ADD COLUMN leased_until timestamptz,
   ADD COLUMN failed_at timestamptz, ADD COLUMN last_error text;
 CREATE INDEX jobs_pending ON jobs(available_at, id) WHERE sent_at IS NULL AND failed_at IS NULL;
+CREATE INDEX bookings_customer_history ON bookings(customer_id,created_at);
