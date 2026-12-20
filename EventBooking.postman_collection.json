@@ -318,7 +318,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
-              "if (pm.response.code === 201) { pm.test('Same booking',()=>pm.expect(pm.response.json().id).to.eql(pm.environment.get('bookingId'))); }"
+              "if (pm.response.code === 200) { pm.test('Same booking',()=>pm.expect(pm.response.json().id).to.eql(pm.environment.get('bookingId'))); }"
             ]
           }
         }
