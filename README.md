@@ -39,6 +39,31 @@ Run `node scripts/isolated.js --admission` with DATABASE_URL in a disposable env
 
 The control completed 622/750 requests (82.9%). All 128 HTTP 500s in this trial matched pending pool acquisition timeouts. Bounded admission completed 750/750 (100%), with zero observed pool waiters. The median run p95 for total latency rose from 7,699 to 7,947 ms (+3.2%). Control latency includes failed requests. Zero milliseconds indicates rounding. The main gain was completion rate. All six inventory checks matched, and the trial schema was removed. This validates bursts of 250 in these conditions. It establishes neither a maximum nor a public-network guarantee.
 
+### Booking client and retry outcomes
+
+Use [bookTickets](client/book.js) from a Node client with a trusted API base URL. Generate a key once per intended purchase and store it before sending. Reuse it with the same signed-in customer, event and quantity if the response is uncertain. Separate purchases need separate keys. Existing callers must opt in to this client.
+
+```js
+import {bookTickets} from './client/book.js';
+const result = await bookTickets({base, eventId, token, quantity:1, key:savedPurchaseKey});
+if (result.ok) console.log(result.data.id);
+else console.log(result.status, result.attempts);
+```
+
+The client allows four attempts in a 60-second budget, with at most 15 seconds per attempt. It retries network errors, timeouts and HTTP 408, 429, 502, 503 or 504. It honors Retry-After in seconds or HTTP date form and adds random delay below 1, 2 and 4 seconds on successive retries. It stops if the next wait would exhaust the budget. A conflict or authentication failure requires caller intervention. After a transport failure, check booking history before starting a new purchase. The API itself does not automatically replay requests.
+
+[Render measurements](benchmarks/render-retry.json) from e5d9331 used the same client against the loopback router with distinct signed customers, isolated tables, one ticket per customer and email delivery disabled. Run `node scripts/isolated.js --retry` with DATABASE_URL on disposable PostgreSQL. Three rounds rotated the stage order. First and final counts refer to the same logical purchases. The latency column is the median of three successful-purchase p95 values, including wait time and retries.
+
+| Burst size | Purchases | First attempt succeeded | Eventually succeeded | Extra HTTP attempts | End-to-end p95 |
+|---:|---:|---:|---:|---:|---:|
+| 300 | 900 | 797 | 900 | 103 | 9143 ms |
+| 400 | 1200 | 819 | 1200 | 451 | 12551 ms |
+| 500 | 1500 | 765 | 1498 | 1289 | 15743 ms |
+
+The same 3,600 logical purchases yielded 2,381 immediate successes and 3,598 eventual successes. Recovery added 1,843 HTTP attempts (+51.2%). In the third 500-customer burst, 21 first attempts timed out, 18 responses replayed existing bookings and two customers finished with HTTP 503. Across all stages every successful key matched its returned booking ID. Each booking had one ticket and one corresponding confirmation job. All nine inventory checks passed and the schema was removed. No inbox delivery was attempted.
+
+This measures recovery over time, not simultaneous server capacity. The 500-customer stages needed 1,289 extra requests for 1,500 purchases. Additional retries could increase contention. Keep the cap and show a pending state to customers while resolving uncertain outcomes.
+
 ### Overload at 300, 400 and 500 customers
 
 [Raw Render results](benchmarks/render-overload.json) from c4ebd97. Run `node scripts/isolated.js --overload` with DATABASE_URL on disposable PostgreSQL. Three rounds rotated the stage order. Each burst used distinct signed customers, a fresh event with sufficient inventory, and one ticket per request. The loopback API and load generator shared Render resources. Outbox writes were enabled with email delivery disabled. A 15-second client deadline applied. For transport errors the runner waited an additional 18 seconds before checking committed keys. The runner did not retry 503s. The table gives the median of the three successful-request p95 values to avoid counting fast rejections as faster bookings.
