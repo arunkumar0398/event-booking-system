@@ -68,3 +68,21 @@ The free database dashboard shows expiry on January 19, 2027. Export or migrate 
 Run scripts/live-check.js with BASE_URL, ORGANIZER_EMAIL, ORGANIZER_PASSWORD, CUSTOMER_EMAIL and CUSTOMER_PASSWORD set securely. Register the customer first using an inbox you control. The script creates an event, books a ticket, retries and updates the event. It leaves demo records and queues notification jobs. Verify both emails in the inbox after configuring the provider.
 
 Local benchmarks and limitations are documented above. Deployed load testing and the face-and-screen recording remain outstanding.
+
+## Hosted verification
+
+The booking confirmation and event update emails reached the controlled Gmail inbox through Resend's onboarding sender. This testing sender is restricted to the Resend account owner. A verified domain is needed for arbitrary recipients.
+
+The hosted comparison is recorded in benchmarks/render-comparison.json. It ran on the Render service against its public URL with one benchmark customer and a separate event per stage. Each stage fired a single burst. Benchmark requests suppressed email jobs to avoid flooding the inbox. Thus these numbers exclude outbox insertion and do not measure sustained capacity.
+
+| Concurrent requests | Baseline p95 | Optimized p95 |
+|---:|---:|---:|
+| 10 | 2309 ms | 607 ms |
+| 25 | 1339 ms | 801 ms |
+| 50 | 1993 ms | 1401 ms |
+| 100 | 4566 ms | 2823 ms |
+| 200 | 8806 ms | 6023 ms |
+
+At 200 requests p95 improved by 31.6%. All requests returned 201 and inventory reconciled. No request drops were observed within this bounded test. The first run at 10 may include warmup effects. Repeat sustained tests on an isolated deployment to establish the actual failure threshold. Render's free instance can sleep and measurements vary.
+
+Production booking mode is set with BOOKING_MODE=optimized. BENCHMARK_ENABLED must remain false or unset outside a controlled run. The opt-in runner creates test records and logs results. Remove VERIFY_EMAIL_TO after the one-time email check.
