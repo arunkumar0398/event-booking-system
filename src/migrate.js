@@ -13,6 +13,13 @@ try {
     await c.query(
       "ALTER TABLE events ADD COLUMN IF NOT EXISTS cancelled_at timestamptz, ADD COLUMN IF NOT EXISTS venue text, ADD COLUMN IF NOT EXISTS description text;",
     );
+  await c.query(`ALTER TABLE jobs
+    ADD COLUMN IF NOT EXISTS lease_token uuid,
+    ADD COLUMN IF NOT EXISTS leased_until timestamptz,
+    ADD COLUMN IF NOT EXISTS failed_at timestamptz,
+    ADD COLUMN IF NOT EXISTS last_error text;
+    CREATE INDEX IF NOT EXISTS jobs_pending ON jobs(available_at, id)
+      WHERE sent_at IS NULL AND failed_at IS NULL;`);
   await c.query("COMMIT");
 } catch (e) {
   await c.query("ROLLBACK");

@@ -2,7 +2,7 @@ import {fileURLToPath} from 'node:url';
 import swagger from 'swagger-ui-express';
 import {readFileSync} from 'node:fs';
 const spec=JSON.parse(readFileSync(new URL('../openapi.json',import.meta.url),'utf8'));
-import { processJob } from "./worker.js";
+import { drainJobs } from "./worker.js";
 import express from "express";
 import { pool } from "./db.js";
 import { router } from "./routes.js";
@@ -49,11 +49,11 @@ app.listen(process.env.PORT || 3000, async () => {
 });
 
 let busy = false;
-setInterval(async () => {
+if (process.env.WORKER_ENABLED !== "false") setInterval(async () => {
   if (busy) return;
   busy = true;
   try {
-    await processJob();
+    await drainJobs();
   } catch (e) {
     console.error(e.message);
   } finally {

@@ -8,3 +8,7 @@ ALTER TABLE bookings ADD COLUMN idempotency_key text;
 CREATE UNIQUE INDEX bookings_idempotency ON bookings(customer_id,idempotency_key) WHERE idempotency_key IS NOT NULL;
 
 ALTER TABLE events ADD COLUMN IF NOT EXISTS cancelled_at timestamptz, ADD COLUMN IF NOT EXISTS venue text, ADD COLUMN IF NOT EXISTS description text;
+
+ALTER TABLE jobs ADD COLUMN lease_token uuid, ADD COLUMN leased_until timestamptz,
+  ADD COLUMN failed_at timestamptz, ADD COLUMN last_error text;
+CREATE INDEX jobs_pending ON jobs(available_at, id) WHERE sent_at IS NULL AND failed_at IS NULL;

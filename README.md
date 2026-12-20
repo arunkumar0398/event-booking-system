@@ -4,7 +4,7 @@ Express and PostgreSQL backend for organizers and customers.
 
 ## Setup
 
-Use Node.js 22 or later and PostgreSQL. Install dependencies with `npm install`. Export variables from .env.example in your shell or use Node's `--env-file=.env` option. Apply schema.sql with psql against a fresh database. Run `node --env-file=.env src/seed.js` with SEED_EMAIL and SEED_PASSWORD set to create an organizer. Start with `node --env-file=.env src/server.js`.
+Use Node.js 22 or later and PostgreSQL. Install dependencies with `npm install`. Set DATABASE_URL, JWT_SECRET, RESEND_API_KEY and EMAIL_FROM in the environment, then run `npm start`. Startup runs migrations and optional organizer provisioning. Set SEED_EMAIL and SEED_PASSWORD securely to provision the organizer. For local environment files, use `node --env-file=.env` with the individual startup commands in package.json.
 
 ## API
 
@@ -22,17 +22,17 @@ Authenticated routes require an Authorization Bearer token from login.
 
 JavaScript and Express keep the initial implementation small. PostgreSQL transactions protect inventory and persist email jobs with the booking or event update. Row locks serialize bookings for the same event. A customer-scoped advisory lock and unique index protect idempotent retries. Reusing a key for a different request returns 409.
 
-The worker polls jobs and uses SKIP LOCKED to coordinate workers. Resend sends email using the job ID as its provider idempotency key. Failed attempts retry after one minute. Sending while holding the job lock limits throughput and requires a lease-based worker for larger workloads. Provider acceptance does not establish inbox delivery.
+The worker claims jobs using SKIP LOCKED and a 60-second lease, then releases the database lock before sending. Up to four sends run concurrently per process. Resend receives the job ID as its idempotency key. Failures retry with exponential backoff starting at 15 seconds, capped at one hour. After eight failures the job is marked failed for operator review. Expired leases allow recovery after a crash. Provider idempotency has a limited retention window, so delivery is at least once and duplicates remain possible. Provider acceptance does not establish inbox delivery.
 
 JWT role checks and event ownership restrict mutations. Organizer accounts are created using the seed command. Passwords are hashed with bcrypt. The current implementation needs production rate limiting and stronger configuration validation.
 
 ## Deployment
 
-Render configuration is in render.yaml. Supply DATABASE_URL, JWT_SECRET, RESEND_API_KEY and EMAIL_FROM. Use a verified sender and apply schema.sql before starting the service. The worker runs inside the web process, so hosting sleep can delay mail.
+Supply DATABASE_URL, JWT_SECRET, RESEND_API_KEY and EMAIL_FROM. Use a verified sender and apply schema.sql before starting the service. The worker runs inside the web process, so hosting sleep can delay mail.
 
 ## Load testing
 
-Run `node scripts/stress.js` with BASE_URL, EVENT_ID, TOKEN, USERS and REQUESTS set. Use a disposable event with sufficient capacity. The script sends concurrent requests using one customer token and reports status counts and p95 latency. Each worker sends REQUESTS sequential requests. Distinct user testing and inventory reconciliation are still needed.
+Use `DISPOSABLE_DB=yes DATABASE_URL=postgresql://...@127.0.0.1/... node scripts/sustained.js` against a freshly migrated local disposable database. The runner starts a local API, creates distinct test customers and sends bookings alongside organizer updates for five seconds at each concurrency level. It reports response counts, combined p95 and inventory reconciliation. It leaves test records in the disposable database and disables email delivery while retaining outbox writes. Never run against production.
 
 ## Measured local comparison
 
@@ -99,3 +99,35 @@ This test excludes email jobs and uses one customer identity. The hosted load ge
 Swagger uses the current host and locally served UI assets. Log in, copy the token into Authorize, and switch tokens when changing roles. The live service persists changes and queues email. Use a disposable event.
 
 In Postman, import EventBooking.postman_collection.json and select a private environment. Set organizerEmail, organizerPassword, customerEmail and customerPassword locally. Use a seeded organizer. Register a new customer only once. Run requests individually in order. Login saves each token to the selected environment. Creating an event sets a future date, eventId and bookingKey. Book once for HTTP 201, then replay for HTTP 200 with the same booking ID. Update the venue to trigger notifications. Cancellation is optional and irreversible through this API. Clear local credentials and tokens before sharing an environment. The Resend test sender only delivers to the account owner.
+
+## Architecture and reliability
+
+```mermaid
+flowchart TD
+  Client --> API
+  API --> Auth[JWT and role checks]
+  Auth --> DB[(PostgreSQL)]
+  DB --> Worker[Leased outbox worker]
+  Worker --> Resend[Resend email API]
+```
+
+```mermaid
+erDiagram
+  USERS ||--o{ EVENTS : organizes
+  USERS ||--o{ BOOKINGS : makes
+  EVENTS ||--o{ BOOKINGS : receives
+```
+
+Bookings and outbox entries commit together. Event changes enqueue one notification per distinct booked customer in the same transaction. Jobs retain recipient and message snapshots independently of subsequent edits. Workers poll every second and process at most 40 jobs per polling cycle. Set WORKER_ENABLED=false only for isolated testing or a separately operated worker. A sleeping web instance delays delivery. Monitor failed_at and last_error in jobs, correct provider configuration, and manually requeue after investigation. Do not expose job payloads publicly. The retry lease exceeds the provider request timeout. Horizontal workers coordinate through PostgreSQL.
+
+Worker integration tests use an isolated temporary schema and a fake sender to verify exclusive claims and dead-letter behavior. Real delivery is separately verified through the hosted inbox check. Run `npm test` only against a disposable database because API tests create schema and records.
+
+## Sustained local results
+
+See benchmarks/local-sustained.json. Each stage ran for five seconds with distinct customer identities, concurrent bookings and organizer updates approximately every 250 ms. The API and generator shared a machine. Email jobs were persisted and delivery disabled. These short local stages do not establish a production limit.
+
+| Customers | Bookings | Updates | Combined p95 | Inventory |
+|---:|---:|---:|---:|---|
+| 10 | 5259 | 19 | 24 ms | reconciled |
+| 30 | 5124 | 18 | 52 ms | reconciled |
+| 60 | 5706 | 17 | 77 ms | reconciled |

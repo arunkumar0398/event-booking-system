@@ -1,0 +1,38 @@
+{
+  "environment": "local Node 24 and PostgreSQL, shared host, worker disabled, outbox enabled",
+  "stages": [
+    {
+      "users": 10,
+      "seconds": 5,
+      "counts": {
+        "200": 19,
+        "201": 5259
+      },
+      "p95ms": 24,
+      "booked": 5259,
+      "inventoryReconciles": true
+    },
+    {
+      "users": 30,
+      "seconds": 5,
+      "counts": {
+        "200": 18,
+        "201": 5124
+      },
+      "p95ms": 52,
+      "booked": 5124,
+      "inventoryReconciles": true
+    },
+    {
+      "users": 60,
+      "seconds": 5,
+      "counts": {
+        "200": 17,
+        "201": 5706
+      },
+      "p95ms": 77,
+      "booked": 5706,
+      "inventoryReconciles": true
+    }
+  ]
+}
