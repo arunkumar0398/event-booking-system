@@ -5,8 +5,8 @@ export async function verifyEmail(){
  const email=process.env.VERIFY_EMAIL_TO;
  if(!email)return;
  if(!process.env.RESEND_API_KEY||!process.env.EMAIL_FROM||!process.env.SEED_EMAIL||!process.env.SEED_PASSWORD)throw new Error('Verification configuration missing');
- const marker='Email verification '+email;
- const exists=await pool.query('SELECT id FROM events WHERE title=$1 LIMIT 1',[marker]);
+ const marker='Email delivery verification';
+ const exists=await pool.query('SELECT id FROM events WHERE title IN ($1,$2) LIMIT 1',[marker,marker+' updated']);
  if(exists.rowCount){console.log('Email verification already created');return;}
  const password=createHmac('sha256',process.env.JWT_SECRET).update('verification:'+email).digest('hex');
  const base='http://127.0.0.1:'+(process.env.PORT||3000);
