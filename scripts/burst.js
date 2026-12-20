@@ -35,7 +35,7 @@ try {
   const customers=(await pool.query(`INSERT INTO users(email,password_hash,role)
     SELECT $1||n||'@example.invalid','unused','customer' FROM generate_series(1,500) n RETURNING id`,[run])).rows.map(u=>sign(u.id,'customer'));
   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  for(const size of [200,250,300,400,500]){
+  for(const size of (process.env.TRIAL_GATE?[250]:[200,250,300,400,500])){
     const id=(await pool.query(`INSERT INTO events(organizer_id,title,starts_at,capacity,remaining)
       VALUES($1,'Burst',now()+interval '1 day',$2,$2) RETURNING id`,[org,size])).rows[0].id;
     const path='/events/'+id+'/bookings';
@@ -55,7 +55,7 @@ try {
       FROM events WHERE id=$1`,[id])).rows[0];
     const initial=await snapshot();
     const failed=requests.filter(r=>r.status!==201);
-    if(failed.length) await pause(18000);
+    if(failed.some(r=>typeof r.status!=='number') || (!process.env.TRIAL_GATE && failed.length)) await pause(18000);
     const settled=failed.length?await snapshot():initial;
     const committed=new Set(settled.keys);
     const ambiguous=failed.filter(r=>committed.has(r.key));
@@ -63,6 +63,15 @@ try {
     for(const r of requests) counts[r.status]=(counts[r.status]||0)+1;
     const sorted=requests.map(r=>r.ms).sort((a,b)=>a-b);
     const percentile=q=>Math.round(sorted[Math.ceil(size*q)-1]);
+    const samples=await (await fetch(base+'/samples')).json();
+    const p95=key=>{
+      const values=samples.map(x=>x[key]).filter(Number.isFinite).sort((a,b)=>a-b);
+      return values[Math.ceil(values.length*.95)-1]??null;
+    };
+    const reasons={};
+    for(const s of samples) if(s.reason) reasons[s.reason]=(reasons[s.reason]||0)+1;
+    const metrics={gate:process.env.TRIAL_GATE,samples:samples.length,reasons,
+      poolP95:p95('poolMs'),queueP95:p95('queueMs'),peakWaiters:Math.max(0,...samples.map(x=>x.waiting||0))};
     let replay=0;
     for(const r of ambiguous.slice(0,3)){
       if((await submit(r.i,r.key)).status===200) replay++;
@@ -70,7 +79,7 @@ try {
     const final=await snapshot();
     const ok=final.remaining+final.keys.length===size && final.keys.length===committed.size &&
       requests.every(r=>r.status!==201||committed.has(r.key)) && replay===Math.min(3,ambiguous.length);
-    console.log('BURST_DATA '+JSON.stringify({round:Number(process.env.ROUND),mode,size,counts,
+    console.log('BURST_DATA '+JSON.stringify({round:Number(process.env.ROUND),mode,size,counts,metrics,
       p50:percentile(.5),p95:percentile(.95),p99:percentile(.99),initial:initial.keys.length,
       settled:committed.size,failedButCommitted:ambiguous.length,replay,ok}));
     if(!ok)throw Error('Unexpected inventory or replay');

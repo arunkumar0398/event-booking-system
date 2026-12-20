@@ -1,3 +1,4 @@
+import {acquireBooking} from './admission.js';
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -210,7 +211,7 @@ router.post("/events/:id/bookings", auth("customer"), (req,res,next)=>{
     .max(128)
     .optional()
     .parse(req.get("Idempotency-Key"));
-  const c = await pool.connect();
+  const {client:c,done} = await acquireBooking(pool,res);
   try {
     await c.query("BEGIN");
     if (key) {
@@ -296,7 +297,7 @@ router.post("/events/:id/bookings", auth("customer"), (req,res,next)=>{
     await c.query("ROLLBACK");
     throw err;
   } finally {
-    c.release();
+    done();
   }
 });
 router.get("/bookings/me", auth("customer"), async (req, res) =>
