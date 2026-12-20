@@ -169,6 +169,30 @@ test("roles, concurrent inventory and retry protection", async () => {
     assert.equal((await request(target,'PATCH',org,{venue:'New Hall'})).status,200);
     const jobs = await pool.query("SELECT recipient FROM jobs WHERE subject='Event updated' AND body LIKE '%New Hall%' ORDER BY recipient");
     assert.deepEqual(jobs.rows.map(r=>r.recipient),['customer@example.com',second.email]);
+    // Force a client deadline while the booking transaction waits for inventory.
+    const slowId=(await call('/events',event,org)).body.id;
+    const slowPath='/events/'+slowId+'/bookings';
+    const blocker=await pool.connect();
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query('SELECT id FROM events WHERE id=$1 FOR UPDATE',[slowId]);
+      const timed=assert.rejects(fetch(base+'/api'+slowPath,{
+        method:'POST',signal:AbortSignal.timeout(750),
+        headers:{Authorization:'Bearer '+customer,'Content-Type':'application/json','Idempotency-Key':'lost-response'},
+        body:JSON.stringify({quantity:1})
+      }),{name:'TimeoutError'});
+      await timed;
+      const waiting=await blocker.query('SELECT pid FROM pg_stat_activity WHERE pg_backend_pid()=ANY(pg_blocking_pids(pid))');
+      assert.ok(waiting.rowCount>0);
+    } finally {
+      await blocker.query('ROLLBACK');
+      blocker.release();
+    }
+    const recovered=await call(slowPath,{quantity:1},customer,'lost-response');
+    assert.equal(recovered.status,200);
+    assert.equal((await call('/events/'+slowId)).body.remaining,4);
+    assert.equal((await pool.query('SELECT id FROM bookings WHERE event_id=$1',[slowId])).rowCount,1);
+    assert.equal((await pool.query('SELECT id FROM jobs WHERE body LIKE $1',['%'+recovered.body.id+'%'])).rowCount,1);
     const expired = await call("/events", event, org);
     await pool.query(
       "UPDATE events SET starts_at=now()-interval '1 day' WHERE id=$1",

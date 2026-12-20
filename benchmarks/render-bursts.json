@@ -1,0 +1,172 @@
+{
+  "rows": [
+    {
+      "round": 1,
+      "mode": "baseline",
+      "size": 200,
+      "counts": {
+        "201": 200
+      },
+      "p50": 6632,
+      "p95": 8539,
+      "p99": 8707,
+      "initial": 200,
+      "settled": 200,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 1,
+      "mode": "baseline",
+      "size": 250,
+      "counts": {
+        "201": 188,
+        "500": 62
+      },
+      "p50": 5827,
+      "p95": 6831,
+      "p99": 7006,
+      "initial": 188,
+      "settled": 188,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 1,
+      "mode": "optimized",
+      "size": 200,
+      "counts": {
+        "201": 197,
+        "500": 3
+      },
+      "p50": 5995,
+      "p95": 7549,
+      "p99": 7734,
+      "initial": 197,
+      "settled": 197,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 2,
+      "mode": "optimized",
+      "size": 200,
+      "counts": {
+        "201": 200
+      },
+      "p50": 5949,
+      "p95": 8243,
+      "p99": 8351,
+      "initial": 200,
+      "settled": 200,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 2,
+      "mode": "optimized",
+      "size": 250,
+      "counts": {
+        "201": 232,
+        "500": 18
+      },
+      "p50": 5708,
+      "p95": 7304,
+      "p99": 7634,
+      "initial": 232,
+      "settled": 232,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 2,
+      "mode": "baseline",
+      "size": 200,
+      "counts": {
+        "201": 200
+      },
+      "p50": 6047,
+      "p95": 8241,
+      "p99": 8339,
+      "initial": 200,
+      "settled": 200,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 2,
+      "mode": "baseline",
+      "size": 250,
+      "counts": {
+        "201": 199,
+        "500": 51
+      },
+      "p50": 5448,
+      "p95": 7109,
+      "p99": 7591,
+      "initial": 199,
+      "settled": 199,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 3,
+      "mode": "baseline",
+      "size": 200,
+      "counts": {
+        "201": 200
+      },
+      "p50": 6742,
+      "p95": 8495,
+      "p99": 8718,
+      "initial": 200,
+      "settled": 200,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 3,
+      "mode": "baseline",
+      "size": 250,
+      "counts": {
+        "201": 202,
+        "500": 48
+      },
+      "p50": 4842,
+      "p95": 6771,
+      "p99": 7124,
+      "initial": 202,
+      "settled": 202,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    },
+    {
+      "round": 3,
+      "mode": "optimized",
+      "size": 200,
+      "counts": {
+        "201": 194,
+        "500": 6
+      },
+      "p50": 6040,
+      "p95": 7501,
+      "p99": 7609,
+      "initial": 194,
+      "settled": 194,
+      "failedButCommitted": 0,
+      "replay": 0,
+      "ok": true
+    }
+  ],
+  "cleaned": true,
+  "exit": 0
+}

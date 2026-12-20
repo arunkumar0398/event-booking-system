@@ -2,6 +2,48 @@
 
 Express and PostgreSQL backend for organizers and customers.
 
+
+## Assessment evidence
+
+| Requirement | Evidence | Scope |
+|---|---|---|
+| Roles and event ownership | [Routes](src/routes.js) and [integration tests](test/api.test.js) | Organizer and customer permissions, capacity and cancellation |
+| Booking correctness | [Integration tests](test/api.test.js) | Contention, idempotent retries and late commits |
+| Background notifications | [Worker tests](test/worker.test.js) and [hosted verification](#hosted-verification) | Real delivery to the onboarding inbox. Multiple customers verified at the queue level |
+| Public API bursts | [Extended run](benchmarks/render-extended.json) | At 300 requests the original mode returned 81 successes and optimized returned 300. Both had errors at 500. Shared identity and no outbox |
+| Repeated hosted bursts | [Raw runs](benchmarks/render-bursts.json) | Distinct identities, outbox enabled, loopback on Render |
+| Sustained traffic | [Hosted trial](#render-multi-customer-trial) | 60 customers plus organizer edits. Baseline 2,168 bookings and optimized 2,401 |
+| Deployment | [API docs](https://event-booking-system-c3mw.onrender.com/docs/) and [CI](https://github.com/arunkumar0398/event-booking-system/actions) | Check X-Revision on /health against main |
+| Recording and submission | External deliverables | On hold |
+
+### Repeated hosted burst measurements
+
+![HTTP 201 success by concurrency](benchmarks/render-bursts.svg)
+
+| Mode | Requests per burst | Runs | HTTP 201 / attempts | 5xx | Timeout | Network | Median p95 ms | Failed responses with committed bookings |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 200 | 3 | 600 / 600 | 0 | 0 | 0 | 8495 | 0 |
+| optimized | 200 | 3 | 591 / 600 | 9 | 0 | 0 | 7549 | 0 |
+| baseline | 250 | 3 | 589 / 750 | 161 | 0 | 0 | 6831 | 0 |
+| optimized | 250 | 1 | 232 / 250 | 18 | 0 | 0 | 7304 | 0 |
+
+| HTTP 201 by round | Round 1 | Round 2 | Round 3 |
+|---|---:|---:|---:|
+| Baseline 200 | 200 | 200 | 200 |
+| Optimized 200 | 197 | 200 | 194 |
+| Baseline 250 | 188 | 199 | 202 |
+| Optimized 250 | Skipped | 232 | Skipped |
+
+All 188 unsuccessful requests returned HTTP 500. No failed request had a matching committed key after the wait, so no hosted replay was needed. Inventory reconciled at every stage and the trial schema was removed. At 200, optimized median p95 was 11.1% lower but success fell from 100% to 98.5%. Faster failures can lower mixed latency. The single optimized 250 run is subject to selection bias. This experiment does not demonstrate higher reliable capacity. Neither mode reached the 300 stage under the stop rule.
+
+Run `node scripts/isolated.js --burst` with DATABASE_URL on a disposable PostgreSQL instance with schema creation privileges. The one-time Render run on ead338a used a temporary schema, separate loopback API, one signed customer per request, unique keys, and a fresh event per stage. Outbox writes were enabled and email processing disabled. Three rounds alternated which mode ran first. Each mode stopped at its first imperfect stage in each round. Missing stages were never attempted. The application and generator shared resources. Public ingress, login and event updates are excluded.
+
+A 15-second client timeout differs from the five-second pool acquisition limit. HTTP 5xx alone cannot establish the underlying cause. Latency includes unsuccessful calls. After imperfect bursts the runner waited 18 seconds and checked committed keys and inventory, then replayed up to three failed requests with known commits. A later commit beyond that window remains possible. Original public runs used different settings. Do not interpolate their breaking points using this series.
+
+The local regression holds an event row lock past a 750 ms client deadline, checks that PostgreSQL still has a blocked request, releases the lock and replays the original key. Both modes returned HTTP 200 with one booking, one ticket deducted and one confirmation job. Clients should retain their original key after uncertain outcomes.
+
+For higher traffic, monitor connection wait time and row-lock waits separately. The single event inventory row serializes writes. Conditional updates reduce database round trips but cannot remove that contention. Consider bounded admission per event before increasing pool size. Move the worker to separate compute and verify provider rate limits before measuring full delivery throughput.
+
 ## Setup
 
 Use Node.js 22 or later and PostgreSQL. Install dependencies with `npm install`. Set DATABASE_URL, JWT_SECRET, RESEND_API_KEY and EMAIL_FROM in the environment, then run `npm start`. Startup runs migrations and optional organizer provisioning. Set SEED_EMAIL and SEED_PASSWORD securely to provision the organizer. For local environment files, use `node --env-file=.env` with the individual startup commands in package.json.
