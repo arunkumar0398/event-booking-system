@@ -1,0 +1,92 @@
+[
+  {
+    "mode": "baseline",
+    "users": 60,
+    "elapsedMs": 60125,
+    "counts": {
+      "200": 230,
+      "201": 31108
+    },
+    "bookingsPerSecond": 517,
+    "p50ms": 3,
+    "p99ms": 44,
+    "p95ms": 19,
+    "booked": 31108,
+    "inventoryReconciles": true
+  },
+  {
+    "mode": "optimized",
+    "users": 60,
+    "elapsedMs": 60109,
+    "counts": {
+      "200": 223,
+      "201": 30786
+    },
+    "bookingsPerSecond": 512,
+    "p50ms": 3,
+    "p99ms": 51,
+    "p95ms": 26,
+    "booked": 30786,
+    "inventoryReconciles": true
+  },
+  {
+    "mode": "optimized",
+    "users": 60,
+    "elapsedMs": 60134,
+    "counts": {
+      "200": 225,
+      "201": 30988
+    },
+    "bookingsPerSecond": 515,
+    "p50ms": 3,
+    "p99ms": 38,
+    "p95ms": 22,
+    "booked": 30988,
+    "inventoryReconciles": true
+  },
+  {
+    "mode": "baseline",
+    "users": 60,
+    "elapsedMs": 60146,
+    "counts": {
+      "200": 223,
+      "201": 30433
+    },
+    "bookingsPerSecond": 506,
+    "p50ms": 3,
+    "p99ms": 52,
+    "p95ms": 33,
+    "booked": 30433,
+    "inventoryReconciles": true
+  },
+  {
+    "mode": "baseline",
+    "users": 60,
+    "elapsedMs": 60184,
+    "counts": {
+      "200": 214,
+      "201": 29452
+    },
+    "bookingsPerSecond": 489,
+    "p50ms": 4,
+    "p99ms": 75,
+    "p95ms": 50,
+    "booked": 29452,
+    "inventoryReconciles": true
+  },
+  {
+    "mode": "optimized",
+    "users": 60,
+    "elapsedMs": 60247,
+    "counts": {
+      "200": 214,
+      "201": 29922
+    },
+    "bookingsPerSecond": 497,
+    "p50ms": 4,
+    "p99ms": 64,
+    "p95ms": 41,
+    "booked": 29922,
+    "inventoryReconciles": true
+  }
+]

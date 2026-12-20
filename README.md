@@ -173,3 +173,30 @@ sequenceDiagram
     Worker->>PostgreSQL: Schedule retry or mark failed
   end
 ```
+
+## Paired local comparison
+
+Use a fresh local PostgreSQL database, run `node src/migrate.js`, and set DISPOSABLE_DB=yes. Run `node scripts/compare.js` once per BOOKING_MODE in the order below. Each invocation uses a separate event, 60 signed customer identities, an organizer and the same database. The generator and API share a host. The script writes outbox jobs with delivery disabled. It leaves synthetic records behind.
+
+Each customer waits 110 ms after each response. One organizer waits 250 ms between updates. Requests start for 60 seconds and finish before reconciliation. The client timeout is 15 seconds. Timeouts and network errors are separate counts and trigger an extra 20-second wait before the snapshot. The percentiles combine booking and update requests. Booking throughput includes the final drain. This paced workload measures steady traffic below the per-customer throttle. It cannot identify saturation or predict hosted concurrency. Other local verification ran during part of the experiment.
+
+| Run | Mode | Bookings | Updates | Bookings/s | p50 ms | p95 ms | p99 ms |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1 | baseline | 31108 | 230 | 517 | 3 | 19 | 44 |
+| 2 | optimized | 30786 | 223 | 512 | 3 | 26 | 51 |
+| 3 | optimized | 30988 | 225 | 515 | 3 | 22 | 38 |
+| 4 | baseline | 30433 | 223 | 506 | 3 | 33 | 52 |
+| 5 | baseline | 29452 | 214 | 489 | 4 | 50 | 75 |
+| 6 | optimized | 29922 | 214 | 497 | 4 | 41 | 64 |
+
+All six runs returned only HTTP 201 for bookings and 200 for updates. Each inventory balance matched persisted quantities and successful booking responses. See [raw measurements](benchmarks/paired-local.json).
+
+The baseline median was 506 bookings/s with a median run p95 of 33 ms. The optimized median was 512 bookings/s with a median run p95 of 26 ms. 
+
+![Combined p95 by local run](benchmarks/latency.svg)
+
+## Regression evidence
+
+Node 24 local test coverage across loaded source files was 83.00% of lines in baseline mode and 82.63% in optimized mode. Each mode passed the API, limiter and worker suites. The migration also ran twice over an older jobs table with one pending row and retained the row. The worker test injects failures and checks retry timing, expired lease recovery and terminal failures. The API test verifies one queued notification per distinct customer across repeated bookings. A queued message does not guarantee delivery.
+
+Run `DISPOSABLE_DB=yes node scripts/queue-benchmark.js` on a migrated local disposable database. Four consumers drained 1,000 unique jobs in 2.789 seconds with a simulated 10 ms send, or 359 jobs/s. The [queue benchmark](benchmarks/queue.json) bypasses the production polling delay and provider. The web worker processes at most 40 per polling cycle and provider rate limits may lower delivery throughput.
