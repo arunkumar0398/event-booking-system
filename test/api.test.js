@@ -169,6 +169,20 @@ test("roles, concurrent inventory and retry protection", async () => {
     assert.equal((await request(target,'PATCH',org,{venue:'New Hall'})).status,200);
     const jobs = await pool.query("SELECT recipient FROM jobs WHERE subject='Event updated' AND body LIKE '%New Hall%' ORDER BY recipient");
     assert.deepEqual(jobs.rows.map(r=>r.recipient),['customer@example.com',second.email]);
+    // Native comparisons preserve subsecond timestamps and distinguish NULL from text.
+    const precise = await call('/events',{...event,starts_at:'2031-01-01T00:00:00.001Z'},org);
+    const precisePath='/events/'+precise.body.id;
+    assert.equal((await call(precisePath+'/bookings',{quantity:1},customer)).status,201);
+    const updates=async()=>Number((await pool.query(
+      "SELECT count(*) FROM jobs WHERE subject='Event updated' AND body LIKE $1",
+      ['%'+precise.body.id+'%'])).rows[0].count);
+    assert.equal(await updates(),0);
+    assert.equal((await request(precisePath,'PATCH',org,{starts_at:'2031-01-01T00:00:00.999Z'})).status,200);
+    assert.equal(await updates(),1);
+    assert.equal((await request(precisePath,'PATCH',org,{venue:'null',description:'null'})).status,200);
+    assert.equal(await updates(),2);
+    assert.equal((await request(precisePath,'PATCH',org,{venue:'null',description:'null',starts_at:'2030-12-31T19:00:00.999-05:00'})).status,200);
+    assert.equal(await updates(),2);
     // Force a client deadline while the booking transaction waits for inventory.
     const slowId=(await call('/events',event,org)).body.id;
     const slowPath='/events/'+slowId+'/bookings';

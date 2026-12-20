@@ -327,3 +327,7 @@ Each stage used 60 distinct customer tokens and one organizer for 60 seconds, in
 | Optimized | 2401 | 20 | 61150 | 39 | 898 | 1799 | 2899 |
 
 Both inventory checks passed with no observed failures. Render logged successful schema cleanup and exit code zero. The optimized stage completed 10.7% more bookings and reduced combined p95 by 9.1%. Variation between runs remains unmeasured on this host.
+
+### Event change detection
+
+Event updates compare supplied fields using PostgreSQL's typed IS DISTINCT FROM while holding the event row lock. This detects subsecond timestamp changes and distinguishes NULL from text. Equivalent instants with different timezone offsets do not enqueue an update. The API tests cover these cases. Notifications are queued once per distinct booked customer.

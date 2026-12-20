@@ -1,6 +1,6 @@
 # Event Booking System · assessment review
 
-Reviewed application revision [1d316a4](https://github.com/arunkumar0398/event-booking-system/commit/1d316a4a3cb53aed04dc825050eac73f016e7053) on 20 December 2026. This is a second pass by the implementation assistant. It includes code inspection, a fresh local test run and recalculation from saved measurements. No new hosted stress run or inbox delivery was performed for this review.
+Initially reviewed application revision [1d316a4](https://github.com/arunkumar0398/event-booking-system/commit/1d316a4a3cb53aed04dc825050eac73f016e7053) on 20 December 2026. This is a second pass by the implementation assistant. It includes code inspection, a fresh local test run and recalculation from saved measurements. No new hosted stress run or inbox delivery was performed for this review.
 
 **Decision** — The strongest evidence is the paired admission experiment. The application is demonstrable with a controlled inbox. General email delivery and the recorded submission remain incomplete.
 
@@ -11,7 +11,7 @@ Reviewed application revision [1d316a4](https://github.com/arunkumar0398/event-b
 | Organizer and customer roles | Implemented. Registration creates customers. Seeded organizers manage their own events. Browsing is public. | [Routes](src/routes.js), [API tests](test/api.test.js) |
 | Booking correctness | Transactional inventory, customer-scoped idempotency and booking history. An idempotency key is optional, so clients must supply it for replay protection. | [Schema](schema.sql), [timeout test](test/api.test.js) |
 | Real asynchronous confirmation | Resend integration and previously observed receipt in the onboarding account. General recipients need a verified sender. | [Worker](src/worker.js), [delivery check](src/verify-email.js) |
-| Notify all booked customers | A transaction enqueues one job per distinct email for changed fields. The test covers two customers and repeated purchases. Actual delivery to two inboxes remains unverified. See the change-detection issue below. | [API tests](test/api.test.js), [worker tests](test/worker.test.js) |
+| Notify all booked customers | A transaction enqueues one job per distinct email for changed fields. The test covers two customers and repeated purchases. Actual delivery to two inboxes remains unverified. Subsecond and nullable comparisons have regression coverage. | [API tests](test/api.test.js), [worker tests](test/worker.test.js) |
 | Online deployment and design rationale | Render API, OpenAPI, Postman and [README](README.md). Health checks PostgreSQL only. | [Health](https://event-booking-system-c3mw.onrender.com/health), [Swagger](https://event-booking-system-c3mw.onrender.com/docs/) |
 | Baseline, optimization and degradation | Historical public runs and controlled comparisons exist. The baseline is a selectable SQL path. The artifacts do not establish that it is an unchanged snapshot of the first LLM implementation. | Measurements below |
 | English face-and-screen demo, 2–5 minutes | On hold. Must show deployed calls, actual degradation, reasoning and measured improvement. | No recording evaluated |
@@ -37,10 +37,10 @@ The last five experiments used Render loopback with shared compute. They bypasse
 ## Findings and recommended order
 
 1. **Delivery coverage.** Use a verified sender and two controlled inboxes. Book twice as A and once as B, then change the venue. Verify three confirmations and one update per inbox. Check the provider and inboxes separately from queue state.
-2. **Missed change notifications.** [Event updates](src/routes.js#L175) compare string representations. JavaScript Date strings drop milliseconds, so changes from .001Z to .999Z in the same second can persist silently. A nullable field changing from SQL NULL to the literal text "null" has the same issue. Compare typed values and timestamps by epoch milliseconds. Test each change and an unchanged PATCH.
+2. **Change detection fixed.** [Event updates](src/routes.js) now compare supplied fields using PostgreSQL IS DISTINCT FROM under the event row lock. This preserves timestamp precision and distinguishes NULL from text. Tests cover millisecond changes, NULL to literal "null", equivalent timezone offsets and unchanged updates.
 3. **Historical reproducibility.** Current admission changes the original workload. Preserve revision references with recordings and run historical code only against disposable infrastructure. Repeat public traffic from a separate generator with equivalent outbox behavior before asserting a public capacity increase.
 4. **Operational limits.** [Worker leases](src/worker.js) reduce duplicate processing but a crash after provider acceptance can cause a later retry. Stable job IDs help only within provider retention. Web-process sleep delays dispatch. Monitor failed and delayed jobs and check provider history before manual replay.
 
 ## Verification
 
-Run `node --test test/evidence.test.js` to check the saved response totals, inventory snapshots, overload headers and retry accounting. This validates aggregate consistency. Raw request traces are unavailable. Run `npm test` separately for each BOOKING_MODE on a fresh empty PostgreSQL database each time. Both modes passed 13 tests each during this review, including three evidence checks. No provider credentials are required for these tests.
+Run `node --test test/evidence.test.js` to check the saved response totals, inventory snapshots, overload headers and retry accounting. This validates aggregate consistency. Raw request traces are unavailable. Run `npm test` separately for each BOOKING_MODE on a fresh empty PostgreSQL database each time. Both modes passed 13 tests each during this review, including three evidence checks and event-change regression coverage. No provider credentials are required for these tests.

@@ -156,13 +156,24 @@ async function change(req, res) {
     const next = { ...old, ...p },
       sold = old.capacity - old.remaining;
     if (next.capacity < sold) throw fail(409, "Capacity below tickets sold");
+    // PostgreSQL compares timestamps and nullable values using their native types.
+    const types = { title: "text", starts_at: "timestamptz", capacity: "int", venue: "text", description: "text" };
+    const fields = Object.keys(p);
+    const comparisons = fields.map((field, index) =>
+      `${field} IS DISTINCT FROM $${index + 2}::${types[field]} AS ${field}`
+    );
+    const differences = (await c.query(
+      `SELECT ${comparisons.join(", ")} FROM events WHERE id=$1`,
+      [id, ...fields.map(field => p[field])],
+    )).rows[0];
+    const changed = fields.filter(field => differences[field]);
     const row = (
       await c.query(
-        "UPDATE events SET title=$2,starts_at=$3,capacity=$4,remaining=$5,venue=$6,description=$7,cancelled_at=CASE WHEN $8 THEN now() END WHERE id=$1 RETURNING *",
+        "UPDATE events SET title=$2,starts_at=COALESCE($3::timestamptz,starts_at),capacity=$4,remaining=$5,venue=$6,description=$7,cancelled_at=CASE WHEN $8 THEN now() END WHERE id=$1 RETURNING *",
         [
           id,
           next.title,
-          next.starts_at,
+          p.starts_at ?? null,
           next.capacity,
           next.capacity - sold,
           next.venue,
@@ -171,9 +182,8 @@ async function change(req, res) {
         ],
       )
     ).rows[0];
-    const changes = Object.keys(p)
-      .filter((k) => String(old[k]) !== String(row[k]))
-      .map((k) => k + " from " + old[k] + " to " + row[k]);
+    const display = value => value instanceof Date ? value.toISOString() : value === null ? "(empty)" : String(value);
+    const changes = changed.map(k => k + " from " + display(old[k]) + " to " + display(p[k]));
     if (cancel || changes.length)
       await c.query(
         "INSERT INTO jobs(recipient,subject,body) SELECT DISTINCT u.email,$2::text,$3::text FROM bookings b JOIN users u ON u.id=b.customer_id WHERE b.event_id=$1",
