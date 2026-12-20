@@ -1,28 +1,39 @@
 # Event Booking System
 
-Status: planning and setup. The API, infrastructure and benchmarks are not yet implemented.
+Express and PostgreSQL backend for organizers and customers.
 
-## Goals
+## Setup
 
-Organizers manage their own events. Customers browse events and book available tickets. Successful bookings trigger confirmation emails and event changes notify booked customers.
+Use Node.js 22 or later and PostgreSQL. Install dependencies with `npm install`. Export variables from .env.example in your shell or use Node's `--env-file=.env` option. Apply schema.sql with psql against a fresh database. Run `node --env-file=.env src/seed.js` with SEED_EMAIL and SEED_PASSWORD set to create an organizer. Start with `node --env-file=.env src/server.js`.
 
-## Initial design
+## API
 
-- Node.js, TypeScript and Express expose authenticated REST endpoints.
-- PostgreSQL stores users, events, bookings and durable notification jobs. Inventory updates and job creation belong in the same transaction as the booking.
-- Role and ownership checks protect organizer operations. Customer registration must not grant organizer privileges.
-- A background worker claims jobs with bounded concurrency and retries failed delivery. A transactional email provider sends real emails.
-- Booking requests support idempotency and enforce capacity in the database.
-- Preserve the initial implementation and benchmark results before optimization. Run equivalent tests against the optimized implementation and report successes, failures, timeouts, latency and inventory correctness.
+- POST /api/auth/register and /api/auth/login accept email and password. Registration creates customers.
+- GET /api/events lists events.
+- POST /api/events creates an organizer event with title, starts_at and capacity.
+- PATCH /api/events/:id changes the owner's event title.
+- POST /api/events/:id/bookings accepts quantity and an optional Idempotency-Key header.
+- GET /api/bookings/me lists the customer's bookings.
+- GET /health checks database connectivity.
 
-## Delivery checkpoints
+Authenticated routes require an Authorization Bearer token from login.
 
-1. Provision database, email provider and hosting. Deploy a health endpoint.
-2. Implement authentication, event management and booking with tests.
-3. Implement durable notifications and verify actual email delivery.
-4. Measure baseline, optimize, repeat the same stress scenario and record results.
-5. Document decisions, record the required face-and-screen demo and submit.
+## Design decisions
 
-## Open setup decisions
+JavaScript and Express keep the initial implementation small. PostgreSQL transactions protect inventory and persist email jobs with the booking or event update. Row locks serialize bookings for the same event. A customer-scoped advisory lock and unique index protect idempotent retries. Reusing a key for a different request returns 409.
 
-Provider accounts, verified sender, credentials and deployment configuration remain to be established. No performance numbers or delivery guarantees have been verified yet.
+The worker polls jobs and uses SKIP LOCKED to coordinate workers. Resend sends email using the job ID as its provider idempotency key. Failed attempts retry after one minute. Sending while holding the job lock limits throughput and requires a lease-based worker for larger workloads. Provider acceptance does not establish inbox delivery.
+
+JWT role checks and event ownership restrict mutations. Organizer accounts are created using the seed command. Passwords are hashed with bcrypt. The current implementation needs production rate limiting and stronger configuration validation.
+
+## Deployment
+
+Render configuration is in render.yaml. Supply DATABASE_URL, JWT_SECRET, RESEND_API_KEY and EMAIL_FROM. Use a verified sender and apply schema.sql before starting the service. The worker runs inside the web process, so hosting sleep can delay mail.
+
+## Load testing
+
+Run `node scripts/stress.js` with BASE_URL, EVENT_ID, TOKEN, USERS and REQUESTS set. Use a disposable event with sufficient capacity. The script sends concurrent requests using one customer token and reports status counts and p95 latency. Each worker sends REQUESTS sequential requests. Distinct user testing and inventory reconciliation are still needed.
+
+## Status
+
+Initial implementation committed. Deployment, database integration tests, real email delivery and benchmark results remain unverified. No optimized version has been measured yet.
