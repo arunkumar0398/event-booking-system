@@ -35,7 +35,10 @@ try {
   const customers=(await pool.query(`INSERT INTO users(email,password_hash,role)
     SELECT $1||n||'@example.invalid','unused','customer' FROM generate_series(1,500) n RETURNING id`,[run])).rows.map(u=>sign(u.id,'customer'));
   const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  for(const size of (process.env.TRIAL_GATE?[250]:[200,250,300,400,500])){
+  const overload=process.env.OVERLOAD==='yes';
+  const sizes=overload?[[300,400,500],[400,500,300],[500,300,400]][Number(process.env.ROUND)-1]
+    :process.env.TRIAL_GATE?[250]:[200,250,300,400,500];
+  for(const size of sizes){
     const id=(await pool.query(`INSERT INTO events(organizer_id,title,starts_at,capacity,remaining)
       VALUES($1,'Burst',now()+interval '1 day',$2,$2) RETURNING id`,[org,size])).rows[0].id;
     const path='/events/'+id+'/bookings';
@@ -44,12 +47,18 @@ try {
       try {
         const response=await call(path,customers[i],'POST',{quantity:1},key);
         await response.arrayBuffer();
-        return {i,key,status:response.status,ms:performance.now()-start};
+        return {i,key,status:response.status,retry:response.headers.get('retry-after'),ms:performance.now()-start};
       } catch(e) {
         return {i,key,status:e.name==='TimeoutError'?'timeout':'network',ms:performance.now()-start};
       }
     };
     const requests=await Promise.all(Array.from({length:size},(_,i)=>submit(i,randomUUID())));
+    const busy=requests.filter(r=>r.status===503);
+    const accepted=requests.filter(r=>r.status===201).map(r=>r.ms).sort((a,b)=>a-b);
+    const overloadStats=overload?{
+      retryAfter2:busy.filter(r=>r.retry==='2').length,
+      acceptedP95:Math.round(accepted[Math.ceil(accepted.length*.95)-1])||null
+    }:{};
     const snapshot=async()=> (await pool.query(`SELECT remaining,
       ARRAY(SELECT idempotency_key FROM bookings WHERE event_id=$1) AS keys
       FROM events WHERE id=$1`,[id])).rows[0];
@@ -76,14 +85,15 @@ try {
     for(const r of ambiguous.slice(0,3)){
       if((await submit(r.i,r.key)).status===200) replay++;
     }
+    if(replay) await (await fetch(base+'/samples')).json();
     const final=await snapshot();
     const ok=final.remaining+final.keys.length===size && final.keys.length===committed.size &&
       requests.every(r=>r.status!==201||committed.has(r.key)) && replay===Math.min(3,ambiguous.length);
-    console.log('BURST_DATA '+JSON.stringify({round:Number(process.env.ROUND),mode,size,counts,metrics,
+    console.log('BURST_DATA '+JSON.stringify({round:Number(process.env.ROUND),mode,size,counts,metrics,...overloadStats,
       p50:percentile(.5),p95:percentile(.95),p99:percentile(.99),initial:initial.keys.length,
       settled:committed.size,failedButCommitted:ambiguous.length,replay,ok}));
     if(!ok)throw Error('Unexpected inventory or replay');
-    if(failed.length) break;
+    if(failed.length && !overload) break;
     await pause(1000);
   }
 } finally {child.kill();await pool.end();}
