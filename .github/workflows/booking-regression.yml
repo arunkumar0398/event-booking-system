@@ -27,8 +27,8 @@ jobs:
       DATABASE_URL: postgresql://postgres:disposable@localhost:5432/test
       BOOKING_MODE: ${{ matrix.mode }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: npm install --ignore-scripts
