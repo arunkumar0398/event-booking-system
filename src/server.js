@@ -1,3 +1,7 @@
+import {fileURLToPath} from 'node:url';
+import swagger from 'swagger-ui-express';
+import {readFileSync} from 'node:fs';
+const spec=JSON.parse(readFileSync(new URL('../openapi.json',import.meta.url),'utf8'));
 import { processJob } from "./worker.js";
 import express from "express";
 import { pool } from "./db.js";
@@ -10,6 +14,9 @@ app.get("/health", async (_req, res) => {
   await pool.query("SELECT 1");
   res.json({ status: "ok" });
 });
+app.get('/postman.json',(_req,res)=>res.download(fileURLToPath(new URL('../EventBooking.postman_collection.json',import.meta.url))));
+app.get('/openapi.json',(_req,res)=>res.json(spec));
+app.use('/docs',swagger.serve,swagger.setup(spec,{swaggerOptions:{validatorUrl:null,persistAuthorization:false},customSiteTitle:'Event Booking API'}));
 app.use("/api", router);
 app.use((err, _req, res, _next) => {
   if (err.name === "ZodError")

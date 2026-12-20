@@ -9,12 +9,9 @@ Use Node.js 22 or later and PostgreSQL. Install dependencies with `npm install`.
 ## API
 
 - POST /api/auth/register and /api/auth/login accept email and password. Registration creates customers.
-- GET /api/auth/me returns the signed-in profile.
-- GET /api/events lists non-cancelled events with q (title substring), limit (1–100) and offset. GET /api/events/:id includes cancellation status.
-- GET /api/events/:id/bookings lists bookings for the owning organizer.
-- DELETE /api/events/:id cancels the event and preserves booking history. New bookings return 409. Changes and cancellations enqueue one notice per distinct booked email.
+- GET /api/events lists events.
 - POST /api/events creates an organizer event with title, starts_at and capacity.
-- PATCH /api/events/:id allows the owner to change title, venue, description, future starts_at or capacity. The event row is locked so capacity cannot fall below sold inventory during concurrent bookings.
+- PATCH /api/events/:id changes the owner's event title.
 - POST /api/events/:id/bookings accepts quantity and an optional Idempotency-Key header.
 - GET /api/bookings/me lists the customer's bookings.
 - GET /health checks database connectivity.
@@ -50,7 +47,7 @@ See comparison.json for a single run of scripts/benchmark.js on local Node 24 an
 
 All requests returned 201 and inventory reconciled at each stage. No dropped requests were observed. At 1000 the optimized run was slower. These single bursts cannot establish sustained capacity or a failure threshold. The hosted extended test below records observed request failures.
 
-The baseline locks and reads the event before updating inventory. Set BOOKING_MODE=optimized to use a conditional inventory update and remove one database round trip. Run the benchmark against a fresh disposable database with DATABASE_URL set. It creates schema and test data. Both modes use the same host and workload. Both modes return 404 for missing events and 409 for expired, cancelled or insufficient inventory. Measurements predate these validation changes.
+The baseline locks and reads the event before updating inventory. Set BOOKING_MODE=optimized to use a conditional inventory update and remove one database round trip. Run the benchmark against a fresh disposable database with DATABASE_URL set. It creates schema and test data. Both modes use the same host and workload. The optimized route currently returns 409 for a missing event as well as insufficient inventory.
 
 ## Render deployment
 
@@ -94,3 +91,11 @@ The extended run is in benchmarks/render-extended.json. Requests used a 15-secon
 The first tested stage with errors was 300 for baseline and 500 for optimized. These are observed burst results, not precise capacity limits. At 300 the optimized version returned all 300 successes. Some requests committed after the client stopped waiting. The inventory snapshots in the JSON were taken immediately after responses and can lag ongoing transactions. Retrying with the same idempotency key is essential.
 
 This test excludes email jobs and uses one customer identity. The hosted load generator shares resources with the API. A separate load generator, repeated runs, sustained traffic and event-update load would provide stronger capacity evidence. Benchmark access has been disabled following the run.
+
+## Interactive API demo
+
+[Swagger UI](https://event-booking-system-c3mw.onrender.com/docs/) · [OpenAPI JSON](https://event-booking-system-c3mw.onrender.com/openapi.json) · [Download the Postman collection](https://event-booking-system-c3mw.onrender.com/postman.json)
+
+Swagger uses the current host and locally served UI assets. Log in, copy the token into Authorize, and switch tokens when changing roles. The live service persists changes and queues email. Use a disposable event.
+
+In Postman, import EventBooking.postman_collection.json and select a private environment. Set organizerEmail, organizerPassword, customerEmail and customerPassword locally. Use a seeded organizer. Register a new customer only once. Run requests individually in order. Login saves each token to the selected environment. Creating an event sets a future date, eventId and bookingKey. Book once for HTTP 201, then replay for HTTP 200 with the same booking ID. Update the venue to trigger notifications. Cancellation is optional and irreversible through this API. Clear local credentials and tokens before sharing an environment. The Resend test sender only delivers to the account owner.
