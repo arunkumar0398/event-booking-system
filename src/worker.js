@@ -22,7 +22,7 @@ export async function processJob({ db = pool, send = sendEmail } = {}) {
       last_error=NULL WHERE id=$1 AND lease_token=$2`, [job.id, lease]);
   } catch (error) {
     const attempts = job.attempts + 1;
-    const delay = Math.min(3600, 15 * 2 ** (attempts - 1));
+    const delay = Math.max(error.retrySeconds || 0, Math.min(3600, 15 * 2 ** (attempts - 1)));
     await db.query(`UPDATE jobs SET attempts=$3::int, available_at=now()+($4 * interval '1 second'),
       failed_at=CASE WHEN $3::int >= $5::int THEN now() ELSE NULL END,
       last_error=$6, lease_token=NULL, leased_until=NULL WHERE id=$1 AND lease_token=$2`,
@@ -43,11 +43,21 @@ async function sendEmail(job) {
       subject: job.subject, text: job.body }),
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw new Error('Email provider HTTP ' + response.status);
+  if (!response.ok) {
+    const error = new Error('Email provider HTTP ' + response.status);
+    const retry = response.headers.get('retry-after');
+    if (response.status === 429 && retry) {
+      const seconds = /^\d+$/.test(retry) ? Number(retry) : (Date.parse(retry)-Date.now())/1000;
+      if (Number.isFinite(seconds)) error.retrySeconds = Math.min(86400,Math.ceil(seconds));
+    }
+    throw error;
+  }
 }
 
 export async function drainJobs() {
-  await Promise.all(Array.from({ length: 4 }, async () => {
+  const results = await Promise.allSettled(Array.from({ length: 4 }, async () => {
     for (let i = 0; i < 10; i++) if (!await processJob()) break;
   }));
+  const failure = results.find(r => r.status === 'rejected');
+  if (failure) throw failure.reason;
 }

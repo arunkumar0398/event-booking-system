@@ -8,10 +8,26 @@ import { pool } from "./db.js";
 import { router } from "./routes.js";
 if (!process.env.JWT_SECRET || !process.env.DATABASE_URL)
   throw new Error("JWT_SECRET and DATABASE_URL required");
+import {randomUUID} from 'node:crypto';
 const app = express();
+app.disable('x-powered-by');
+app.use((req,res,next)=>{
+  req.id=randomUUID();
+  res.set('X-Request-Id',req.id);
+  res.set('X-Content-Type-Options','nosniff');
+  res.set('X-Frame-Options','DENY');
+  res.set('Referrer-Policy','no-referrer');
+  if(process.env.REQUEST_LOGS==='true') res.on('finish',()=>console.log(JSON.stringify({
+    id:req.id,method:req.method,status:res.statusCode,route:req.route?.path
+  })));
+  next();
+});
+app.get('/live',(_,res)=>res.json({status:'alive'}));
 app.use(express.json({ limit: "32kb" }));
 app.get("/health", async (_req, res) => {
-  await pool.query("SELECT 1");
+  if(process.env.RENDER_GIT_COMMIT) res.set('X-Revision',process.env.RENDER_GIT_COMMIT);
+  try { await pool.query('SELECT 1'); }
+  catch { return res.status(503).json({status:'unavailable'}); }
   res.json({ status: "ok" });
 });
 app.get('/postman.json',(_req,res)=>res.download(fileURLToPath(new URL('../EventBooking.postman_collection.json',import.meta.url))));
@@ -37,7 +53,7 @@ app.use((err, _req, res, _next) => {
     )
     .json({ error: err.status ? err.message : "Internal server error" });
 });
-app.listen(process.env.PORT || 3000, async () => {
+const server=app.listen(process.env.PORT || 3000, async () => {
   try {
     const { verifyEmail } = await import("./verify-email.js");
     await verifyEmail();
@@ -49,7 +65,7 @@ app.listen(process.env.PORT || 3000, async () => {
 });
 
 let busy = false;
-if (process.env.WORKER_ENABLED !== "false") setInterval(async () => {
+const timer = process.env.WORKER_ENABLED !== "false" && setInterval(async () => {
   if (busy) return;
   busy = true;
   try {
@@ -60,3 +76,16 @@ if (process.env.WORKER_ENABLED !== "false") setInterval(async () => {
     busy = false;
   }
 }, 1000);
+
+function shutdown(){
+  clearInterval(timer);
+  const deadline=setTimeout(()=>process.exit(1),25000);
+  deadline.unref();
+  server.close(async ()=>{
+    while(busy) await new Promise(resolve=>setTimeout(resolve,100));
+    await pool.end();
+    clearTimeout(deadline);
+  });
+}
+process.once('SIGTERM',shutdown);
+process.once('SIGINT',shutdown);

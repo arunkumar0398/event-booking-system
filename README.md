@@ -11,7 +11,10 @@ Use Node.js 22 or later and PostgreSQL. Install dependencies with `npm install`.
 - POST /api/auth/register and /api/auth/login accept email and password. Registration creates customers.
 - GET /api/events lists events.
 - POST /api/events creates an organizer event with title, starts_at and capacity.
-- PATCH /api/events/:id changes the owner's event title.
+- PATCH /api/events/:id updates title, venue, description, start time or capacity.
+- DELETE /api/events/:id cancels an owned event.
+- GET /api/events/:id returns event details. GET /api/events/:id/bookings lists bookings for the owner.
+- GET /api/auth/me returns the authenticated profile.
 - POST /api/events/:id/bookings accepts quantity and an optional Idempotency-Key header.
 - GET /api/bookings/me lists the customer's bookings.
 - GET /health checks database connectivity.
@@ -24,7 +27,7 @@ JavaScript and Express keep the initial implementation small. PostgreSQL transac
 
 The worker claims jobs using SKIP LOCKED and a 60-second lease, then releases the database lock before sending. Up to four sends run concurrently per process. Resend receives the job ID as its idempotency key. Failures retry with exponential backoff starting at 15 seconds, capped at one hour. After eight failures the job is marked failed for operator review. Expired leases allow recovery after a crash. Provider idempotency has a limited retention window, so delivery is at least once and duplicates remain possible. Provider acceptance does not establish inbox delivery.
 
-JWT role checks and event ownership restrict mutations. Organizer accounts are created using the seed command. Passwords are hashed with bcrypt. The current implementation needs production rate limiting and stronger configuration validation.
+JWT role checks and event ownership restrict mutations. Organizer accounts are created using the seed command. Passwords are hashed with bcrypt. Per-process request limits are described below. A shared limiter is needed across replicas.
 
 ## Deployment
 
@@ -47,7 +50,7 @@ See comparison.json for a single run of scripts/benchmark.js on local Node 24 an
 
 All requests returned 201 and inventory reconciled at each stage. No dropped requests were observed. At 1000 the optimized run was slower. These single bursts cannot establish sustained capacity or a failure threshold. The hosted extended test below records observed request failures.
 
-The baseline locks and reads the event before updating inventory. Set BOOKING_MODE=optimized to use a conditional inventory update and remove one database round trip. Run the benchmark against a fresh disposable database with DATABASE_URL set. It creates schema and test data. Both modes use the same host and workload. The optimized route currently returns 409 for a missing event as well as insufficient inventory.
+The baseline locks and reads the event before updating inventory. Set BOOKING_MODE=optimized to use a conditional inventory update and remove one database round trip. Run the benchmark against a fresh disposable database with DATABASE_URL set. It creates schema and test data. Both modes use the same host and workload. Both modes return 404 for missing events and 409 for unavailable inventory.
 
 ## Render deployment
 
@@ -131,3 +134,42 @@ See benchmarks/local-sustained.json. Each stage ran for five seconds with distin
 | 10 | 5259 | 19 | 24 ms | reconciled |
 | 30 | 5124 | 18 | 52 ms | reconciled |
 | 60 | 5706 | 17 | 77 ms | reconciled |
+
+## Operating the API
+
+- Use GET /live for process liveness and GET /health for database readiness. A database failure returns 503. On Render, compare X-Revision on /health with the expected Git SHA. A missing header leaves the revision unverified.
+- Login and registration share 30 requests per normalized email per minute. Booking allows 600 per customer per minute. A fixed window keeps memory bounded and returns 429 with Retry-After. Counters reset on restart and are local to each replica. Account-based limits can be exhausted by other callers. Add upstream abuse protection before scaling. Only explicitly enabled, signed benchmark identities bypass booking limits.
+- The ten-connection pool allows five seconds to acquire a connection, twelve seconds per SQL statement and fifteen seconds idle in a transaction. Slow migrations may require a separate maintenance window. SIGTERM and SIGINT stop polling and drain requests and current work with a 25-second deadline. Expired leases recover interrupted jobs.
+- Set REQUEST_LOGS=true for request ID, route, method and status logs. The API returns X-Request-Id and disables framing, MIME sniffing and referrer sharing.
+- Run `node scripts/queue.js status` with operator database access. For a failed job inspect its last_error and confirm provider delivery history first. Correct the cause, then use `node scripts/queue.js retry <job-uuid>` for that unsent job only. This resets its failure count and preserves the provider key. Provider HTTP 429 Retry-After can extend the usual delay to 24 hours. A retry after provider key expiry can duplicate mail.
+- The API reads JWT_SECRET and DATABASE_URL at startup. Keep email credentials configured when running the worker. Run integration tests only with an empty disposable database.
+
+### Booking transaction
+
+```mermaid
+sequenceDiagram
+  Customer->>API: Book with idempotency key
+  API->>PostgreSQL: Begin and lock customer key
+  alt Existing matching booking
+    PostgreSQL-->>API: Original booking
+    API-->>Customer: 200 after commit
+  else Fresh booking
+    API->>PostgreSQL: Reserve inventory and insert booking and job
+    PostgreSQL-->>API: Commit
+    API-->>Customer: 201
+  end
+```
+
+### Notification delivery
+
+```mermaid
+sequenceDiagram
+  Worker->>PostgreSQL: Claim due job with lease
+  PostgreSQL-->>Worker: Return payload and release row lock
+  Worker->>Resend: Send with stable job ID
+  alt Accepted
+    Worker->>PostgreSQL: Mark sent if lease token matches
+  else Failure
+    Worker->>PostgreSQL: Schedule retry or mark failed
+  end
+```

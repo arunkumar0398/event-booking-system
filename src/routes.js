@@ -3,7 +3,10 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
 import { pool } from "./db.js";
+import {limit} from './limits.js';
 export const router = Router();
+router.use(['/auth/login','/auth/register'],limit(30,req=>String(req.body?.email || '').trim().toLowerCase().slice(0,254)));
+const bookingLimit = limit(600,req=>req.user.sub);
 const credentials = z.object({
   email: z
     .string()
@@ -194,7 +197,10 @@ async function change(req, res) {
 }
 router.patch("/events/:id", auth("organizer"), change);
 router.delete("/events/:id", auth("organizer"), change);
-router.post("/events/:id/bookings", auth("customer"), async (req, res) => {
+router.post("/events/:id/bookings", auth("customer"), (req,res,next)=>{
+  if (process.env.BENCHMARK_ENABLED === "true" && req.user.benchmark === true) return next();
+  return bookingLimit(req,res,next);
+}, async (req, res) => {
   const { quantity } = z
     .object({ quantity: z.number().int().positive().max(100) })
     .parse(req.body);

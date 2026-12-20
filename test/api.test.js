@@ -17,7 +17,7 @@ test("roles, concurrent inventory and retry protection", async () => {
   const child = spawn(process.execPath, ["src/server.js"], {
     env: {
       ...process.env,
-      PORT: "3199",
+      PORT: "3199", WORKER_ENABLED: "false", VERIFY_EMAIL_TO: "", BENCHMARK_ENABLED: "false",
       JWT_SECRET: "test-only-secret-for-integration-tests",
     },
     stdio: "ignore",
@@ -160,6 +160,15 @@ test("roles, concurrent inventory and retry protection", async () => {
       ).status,
       400,
     );
+    const second = {email:'second@example.com',password};
+    await call('/auth/register',second);
+    const token = (await call('/auth/login',second)).body.token;
+    const target = '/events/'+(await call('/events',event,org)).body.id;
+    for(const t of [customer,customer,token])
+      assert.equal((await call(target+'/bookings',{quantity:1},t)).status,201);
+    assert.equal((await request(target,'PATCH',org,{venue:'New Hall'})).status,200);
+    const jobs = await pool.query("SELECT recipient FROM jobs WHERE subject='Event updated' AND body LIKE '%New Hall%' ORDER BY recipient");
+    assert.deepEqual(jobs.rows.map(r=>r.recipient),['customer@example.com',second.email]);
     const expired = await call("/events", event, org);
     await pool.query(
       "UPDATE events SET starts_at=now()-interval '1 day' WHERE id=$1",

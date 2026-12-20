@@ -33,6 +33,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Database unavailable"
           }
         }
       }
@@ -89,6 +92,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Request limit reached. See Retry-After in seconds."
           }
         },
         "requestBody": {
@@ -182,6 +188,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Request limit reached. See Retry-After in seconds."
           }
         },
         "requestBody": {
@@ -1124,6 +1133,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Request limit reached. See Retry-After in seconds."
           }
         },
         "security": [
@@ -1349,6 +1361,19 @@
             "jwt": []
           }
         ]
+      }
+    },
+    "/live": {
+      "get": {
+        "summary": "Check process liveness",
+        "tags": [
+          "Public"
+        ],
+        "responses": {
+          "200": {
+            "description": "Process alive"
+          }
+        }
       }
     }
   },
