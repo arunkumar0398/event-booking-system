@@ -1,5 +1,11 @@
 # Event Booking System · assessment review
 
+## Follow-up code checkpoint · 20 December 2026
+
+Added safe rollback handling that discards a connection when rollback fails, bounded and ordered customer history pagination, and a local Compose setup. The OpenAPI description and tests cover pagination. Both booking modes passed 16/16 tests against separate fresh disposable PostgreSQL databases. Docker was unavailable in this environment, so the Compose startup has not been exercised.
+
+Two-inbox delivery remains unverified. No provider credentials or two controlled inboxes were available locally. The benchmark controls remain opt-in for isolated trials. No additional messages were sent and recording and submission remain on hold.
+
 ## Verification checkpoint · 20 December 2026
 
 At 19:34 IST approximately, the deployed health endpoint returned HTTP 200 with `{"status":"ok"}` and revision `95fed9868887159db89dddd955b2a18f7957370d`. An earlier request returned a Render 502 with `x-render-routing: no-deploy` during startup. Swagger and event listing subsequently returned 200. This is a point-in-time check.

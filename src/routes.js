@@ -1,4 +1,5 @@
 import {acquireBooking} from './admission.js';
+import {rollbackSafely} from './transaction.js';
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -146,6 +147,7 @@ async function change(req, res) {
         .parse(req.body);
   const id = req.params.id,
     c = await pool.connect();
+  let discard;
   try {
     await c.query("BEGIN");
     const old = (
@@ -200,10 +202,10 @@ async function change(req, res) {
     await c.query("COMMIT");
     res.json(row);
   } catch (e) {
-    await c.query("ROLLBACK");
+    discard = await rollbackSafely(c);
     throw e;
   } finally {
-    c.release();
+    c.release(discard);
   }
 }
 router.patch("/events/:id", auth("organizer"), change);
@@ -222,6 +224,7 @@ router.post("/events/:id/bookings", auth("customer"), (req,res,next)=>{
     .optional()
     .parse(req.get("Idempotency-Key"));
   const {client:c,done} = await acquireBooking(pool,res);
+  let discard;
   try {
     await c.query("BEGIN");
     if (key) {
@@ -304,18 +307,20 @@ router.post("/events/:id/bookings", auth("customer"), (req,res,next)=>{
     await c.query("COMMIT");
     res.status(201).json(b.rows[0]);
   } catch (err) {
-    await c.query("ROLLBACK");
+    discard = await rollbackSafely(c);
     throw err;
   } finally {
-    done();
+    done(discard);
   }
 });
-router.get("/bookings/me", auth("customer"), async (req, res) =>
-  res.json(
-    (
-      await pool.query("SELECT * FROM bookings WHERE customer_id=$1", [
-        req.user.sub,
-      ])
-    ).rows,
-  ),
-);
+router.get("/bookings/me", auth("customer"), async (req, res) => {
+  const {limit, offset} = z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(100),
+    offset: z.coerce.number().int().min(0).max(1000000).default(0),
+  }).parse(req.query);
+  const result = await pool.query(
+    "SELECT * FROM bookings WHERE customer_id=$1 ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3",
+    [req.user.sub, limit, offset],
+  );
+  res.json(result.rows);
+});

@@ -36,6 +36,14 @@ Customers register and log in, browse events and book with an `Idempotency-Key`.
 
 The paired trial used identical optimized SQL and three rounds per variant. Admission increased median run p95 from 7,699 to 7,947 ms. Results use shared Render compute with email sending disabled. Public ingress and a maximum supported load are unverified. See [raw paired results](benchmarks/render-admission.json) and [overload results](benchmarks/render-overload.json).
 
+### Local containers
+
+Run `docker compose up --build` and open `http://localhost:3000/docs/`. The Compose configuration uses development-only credentials and disables email delivery. Configure a verified sender and provider credentials before enabling the worker. The organizer login is `organizer@example.com` with password `local_organizer_password`. Use `docker compose down` to stop services. Adding `-v` also deletes the local database volume.
+
+Customer history accepts `limit` (1–100, default 100) and `offset` (0–1,000,000, default 0). Results are ordered by creation time and ID, newest first. Offset pages can shift as new bookings arrive.
+
+If rollback fails, the connection is discarded and the original transaction error is preserved. Benchmark bypasses require explicit benchmark configuration and a benchmark identity. Keep benchmark mode disabled in normal deployments.
+
 ## API and evidence
 
 [Assessment review and consolidated performance report](AUDIT.md)

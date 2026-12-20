@@ -167,6 +167,13 @@ test("roles, concurrent inventory and retry protection", async () => {
     for(const t of [customer,customer,token])
       assert.equal((await call(target+'/bookings',{quantity:1},t)).status,201);
     assert.equal((await request(target,'PATCH',org,{venue:'New Hall'})).status,200);
+    const history = await call('/bookings/me?limit=2&offset=0',null,customer);
+    const nextPage = await call('/bookings/me?limit=2&offset=2',null,customer);
+    assert.equal(history.body.length,2);
+    assert.equal(nextPage.body.length,2);
+    assert.equal(new Set([...history.body,...nextPage.body].map(b=>b.id)).size,4);
+    assert.equal((await call('/bookings/me?limit=101',null,customer)).status,400);
+    assert.equal((await call('/bookings/me?offset=-1',null,customer)).status,400);
     const jobs = await pool.query("SELECT recipient FROM jobs WHERE subject='Event updated' AND body LIKE '%New Hall%' ORDER BY recipient");
     assert.deepEqual(jobs.rows.map(r=>r.recipient),['customer@example.com',second.email]);
     // Native comparisons preserve subsecond timestamps and distinguish NULL from text.

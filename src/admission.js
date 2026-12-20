@@ -54,7 +54,7 @@ export async function acquireBooking(pool,res) {
       if(res.app.locals.trialControl) throw err;
       throw Object.assign(new Error('Database temporarily unavailable'),{status:503});
     } finally { stats.poolMs=Math.round(performance.now()-before); }
-    return {client,done(){try{client.release();}finally{release?.();}}};
+    return {client,done(discard){try{client.release(discard);}finally{release?.();}}};
   } catch(err) {
     release?.();
     stats.reason ||= err.reason;
