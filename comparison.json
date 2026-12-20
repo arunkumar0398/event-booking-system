@@ -1,0 +1,184 @@
+[
+  {
+    "mode": "baseline",
+    "users": 10,
+    "counts": {
+      "201": 10
+    },
+    "elapsedMs": 109,
+    "p95Ms": 98,
+    "inventory": {
+      "remaining": 0,
+      "sold": "10"
+    }
+  },
+  {
+    "mode": "baseline",
+    "users": 25,
+    "counts": {
+      "201": 25
+    },
+    "elapsedMs": 147,
+    "p95Ms": 134,
+    "inventory": {
+      "remaining": 0,
+      "sold": "25"
+    }
+  },
+  {
+    "mode": "baseline",
+    "users": 50,
+    "counts": {
+      "201": 50
+    },
+    "elapsedMs": 252,
+    "p95Ms": 231,
+    "inventory": {
+      "remaining": 0,
+      "sold": "50"
+    }
+  },
+  {
+    "mode": "baseline",
+    "users": 100,
+    "counts": {
+      "201": 100
+    },
+    "elapsedMs": 332,
+    "p95Ms": 292,
+    "inventory": {
+      "remaining": 0,
+      "sold": "100"
+    }
+  },
+  {
+    "mode": "baseline",
+    "users": 200,
+    "counts": {
+      "201": 200
+    },
+    "elapsedMs": 789,
+    "p95Ms": 731,
+    "inventory": {
+      "remaining": 0,
+      "sold": "200"
+    }
+  },
+  {
+    "mode": "baseline",
+    "users": 500,
+    "counts": {
+      "201": 500
+    },
+    "elapsedMs": 1903,
+    "p95Ms": 1749,
+    "inventory": {
+      "remaining": 0,
+      "sold": "500"
+    }
+  },
+  {
+    "mode": "baseline",
+    "users": 1000,
+    "counts": {
+      "201": 1000
+    },
+    "elapsedMs": 2683,
+    "p95Ms": 2201,
+    "inventory": {
+      "remaining": 0,
+      "sold": "1000"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 10,
+    "counts": {
+      "201": 10
+    },
+    "elapsedMs": 79,
+    "p95Ms": 76,
+    "inventory": {
+      "remaining": 0,
+      "sold": "10"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 25,
+    "counts": {
+      "201": 25
+    },
+    "elapsedMs": 91,
+    "p95Ms": 81,
+    "inventory": {
+      "remaining": 0,
+      "sold": "25"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 50,
+    "counts": {
+      "201": 50
+    },
+    "elapsedMs": 168,
+    "p95Ms": 149,
+    "inventory": {
+      "remaining": 0,
+      "sold": "50"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 100,
+    "counts": {
+      "201": 100
+    },
+    "elapsedMs": 240,
+    "p95Ms": 225,
+    "inventory": {
+      "remaining": 0,
+      "sold": "100"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 200,
+    "counts": {
+      "201": 200
+    },
+    "elapsedMs": 471,
+    "p95Ms": 452,
+    "inventory": {
+      "remaining": 0,
+      "sold": "200"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 500,
+    "counts": {
+      "201": 500
+    },
+    "elapsedMs": 1215,
+    "p95Ms": 1136,
+    "inventory": {
+      "remaining": 0,
+      "sold": "500"
+    }
+  },
+  {
+    "mode": "optimized",
+    "users": 1000,
+    "counts": {
+      "201": 1000
+    },
+    "elapsedMs": 3347,
+    "p95Ms": 3097,
+    "inventory": {
+      "remaining": 0,
+      "sold": "1000"
+    }
+  }
+]
