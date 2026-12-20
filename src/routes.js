@@ -221,7 +221,7 @@ router.post("/events/:id/bookings", auth("customer"), (req,res,next)=>{
     .max(128)
     .optional()
     .parse(req.get("Idempotency-Key"));
-  const {client:c,done} = await acquireBooking(pool,res);
+  const {client:c,done} = await acquireBooking(res.locals.trialPool ?? pool,res);
   try {
     await c.query("BEGIN");
     if (key) {
