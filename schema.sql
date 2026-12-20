@@ -3,3 +3,6 @@ CREATE TABLE events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), organizer_id 
 CREATE TABLE bookings(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), event_id uuid NOT NULL REFERENCES events, customer_id uuid NOT NULL REFERENCES users, quantity int NOT NULL CHECK(quantity>0), created_at timestamptz DEFAULT now());
 CREATE INDEX bookings_event ON bookings(event_id);
 CREATE TABLE jobs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), recipient text NOT NULL, subject text NOT NULL, body text NOT NULL, attempts int NOT NULL DEFAULT 0, available_at timestamptz NOT NULL DEFAULT now(), sent_at timestamptz);
+
+ALTER TABLE bookings ADD COLUMN idempotency_key text;
+CREATE UNIQUE INDEX bookings_idempotency ON bookings(customer_id,idempotency_key) WHERE idempotency_key IS NOT NULL;
