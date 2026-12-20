@@ -56,3 +56,15 @@ The baseline locks and reads the event before updating inventory. Set BOOKING_MO
 ## Remaining work
 
 Provision hosting, PostgreSQL and a verified email sender. Apply the schema and seed an organizer securely. Verify real email receipt for bookings and event updates. Run deployed load tests within hosting limits, including event updates and sustained traffic. Record the required face-and-screen English demo and submit the form.
+
+## Render deployment
+
+Live API: https://event-booking-system-c3mw.onrender.com
+
+The health endpoint checks PostgreSQL connectivity. Startup initializes the schema under an advisory lock and optionally provisions an organizer when SEED_EMAIL and SEED_PASSWORD are set. Set RESEND_API_KEY and EMAIL_FROM in Render to enable actual email delivery. Configure a verified sender in Resend. Keep all credentials in environment settings.
+
+The free database dashboard shows expiry on January 19, 2027. Export or migrate data before expiry if the service must remain available.
+
+Run scripts/live-check.js with BASE_URL, ORGANIZER_EMAIL, ORGANIZER_PASSWORD, CUSTOMER_EMAIL and CUSTOMER_PASSWORD set securely. Register the customer first using an inbox you control. The script creates an event, books a ticket, retries and updates the event. It leaves demo records and queues notification jobs. Verify both emails in the inbox after configuring the provider.
+
+Local benchmarks and limitations are documented above. Deployed load testing and the face-and-screen recording remain outstanding.
