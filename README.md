@@ -1,7 +1,42 @@
 # Event Booking System
 
-Express and PostgreSQL backend for organizers and customers.
+Express and PostgreSQL API for organizers to manage events and customers to book tickets.
 
+**Live API** — [Swagger](https://event-booking-system-c3mw.onrender.com/docs/) · [Health](https://event-booking-system-c3mw.onrender.com/health) · [CI](https://github.com/arunkumar0398/event-booking-system/actions) · [Assessment audit](AUDIT.md)
+
+## Quick start
+
+1. Install Node.js 22+ and PostgreSQL, then run `npm install`.
+2. Set `DATABASE_URL` and `JWT_SECRET` in the environment. Set `SEED_EMAIL` and `SEED_PASSWORD` to provision an organizer.
+3. Configure `EMAIL_FROM` and the selected email provider credentials for real delivery. See [Email provider setup](#email-provider-setup).
+4. Run `npm start` and open `http://localhost:3000/docs/`.
+
+Run `npm test` with `DATABASE_URL` pointing to a fresh disposable database. Run each `BOOKING_MODE` separately with a fresh database.
+
+## How it works
+
+```mermaid
+flowchart TD
+  Client --> API[Express API]
+  API --> Auth[JWT and role checks]
+  Auth --> DB[(PostgreSQL)]
+  DB --> Worker[Outbox worker]
+  Worker --> Provider[Email provider]
+```
+
+Customers register and log in, browse events and book with an `Idempotency-Key`. Organizers can create and update their own events. Booking inventory and notification jobs commit together. The worker sends confirmations and event updates asynchronously.
+
+## Performance at a glance
+
+| Render loopback trial | Result |
+|---|---|
+| 250 simultaneous requests, control | 622/750 successful (82.9%) |
+| 250 simultaneous requests, bounded admission | 750/750 successful (100%) |
+| First tested overload after admission | 300 requests, 830/900 successful (92.2%) |
+
+The paired trial used identical optimized SQL and three rounds per variant. Admission increased median run p95 from 7,699 to 7,947 ms. Results use shared Render compute with email sending disabled. Public ingress and a maximum supported load are unverified. See [raw paired results](benchmarks/render-admission.json) and [overload results](benchmarks/render-overload.json).
+
+## API and evidence
 
 [Assessment review and consolidated performance report](AUDIT.md)
 
