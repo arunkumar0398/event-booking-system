@@ -1,0 +1,10 @@
+import express from 'express';
+import {pool} from './db.js';
+import {router} from './routes.js';
+if (!process.env.JWT_SECRET || !process.env.DATABASE_URL) throw new Error('JWT_SECRET and DATABASE_URL required');
+const app=express();
+app.use(express.json({limit:'32kb'}));
+app.get('/health',async (_req,res)=>{await pool.query('SELECT 1');res.json({status:'ok'});});
+app.use('/api',router);
+app.use((err,_req,res,_next)=>{console.error(err.message);res.status(err.status||500).json({error:err.status?err.message:'Internal server error'});});
+app.listen(process.env.PORT||3000);
