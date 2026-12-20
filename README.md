@@ -37,3 +37,22 @@ Run `node scripts/stress.js` with BASE_URL, EVENT_ID, TOKEN, USERS and REQUESTS 
 ## Status
 
 Initial implementation committed. Deployment, database integration tests, real email delivery and benchmark results remain unverified. No optimized version has been measured yet.
+
+## Measured local comparison
+
+See comparison.json for a single run of scripts/benchmark.js on local Node 24 and PostgreSQL 19. Each stage fires one simultaneous request per simulated user using a single customer identity with unique idempotency keys. The worker has no email credentials during the benchmark. Jobs are persisted. These measurements include the load generator and API sharing one machine.
+
+| Concurrent requests | Baseline p95 | Optimized p95 |
+|---:|---:|---:|
+| 100 | 292 ms | 225 ms |
+| 200 | 731 ms | 452 ms |
+| 500 | 1749 ms | 1136 ms |
+| 1000 | 2201 ms | 3097 ms |
+
+All requests returned 201 and inventory reconciled at each stage. No dropped requests were observed. At 1000 the optimized run was slower. These single bursts cannot establish sustained capacity or a failure threshold. The assessment still requires finding degradation with dropped requests on an authorized deployed test environment.
+
+The baseline locks and reads the event before updating inventory. Set BOOKING_MODE=optimized to use a conditional inventory update and remove one database round trip. Run the benchmark against a fresh disposable database with DATABASE_URL set. It creates schema and test data. Both modes use the same host and workload. The optimized route currently returns 409 for a missing event as well as insufficient inventory.
+
+## Remaining work
+
+Provision hosting, PostgreSQL and a verified email sender. Apply the schema and seed an organizer securely. Verify real email receipt for bookings and event updates. Run deployed load tests within hosting limits, including event updates and sustained traffic. Record the required face-and-screen English demo and submit the form.
