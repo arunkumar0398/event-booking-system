@@ -3,6 +3,8 @@
 Express and PostgreSQL backend for organizers and customers.
 
 
+[Assessment review and consolidated performance report](AUDIT.md)
+
 ## Assessment evidence
 
 | Requirement | Evidence | Scope |
@@ -100,7 +102,7 @@ Across the nine larger bursts, 2,476 of 3,600 requests booked tickets. All 1,124
 
 All 188 unsuccessful requests returned HTTP 500. No failed request had a matching committed key after the wait, so no hosted replay was needed. Inventory reconciled at every stage and the trial schema was removed. At 200, optimized median p95 was 11.1% lower but success fell from 100% to 98.5%. Faster failures can lower mixed latency. The single optimized 250 run is subject to selection bias. This experiment does not demonstrate higher reliable capacity. Neither mode reached the 300 stage under the stop rule.
 
-Run `node scripts/isolated.js --burst` with DATABASE_URL on a disposable PostgreSQL instance with schema creation privileges. The one-time Render run on ead338a used a temporary schema, separate loopback API, one signed customer per request, unique keys, and a fresh event per stage. Outbox writes were enabled and email processing disabled. Three rounds alternated which mode ran first. Each mode stopped at its first imperfect stage in each round. Missing stages were never attempted. The application and generator shared resources. Public ingress, login and event updates are excluded.
+For the historical workload, use revision [0cf04d3](https://github.com/arunkumar0398/event-booking-system/commit/0cf04d33fc6cf4037ba749a3625f8640a69e8e17) in an isolated checkout. Current main applies bounded admission to both modes. Run `node scripts/isolated.js --burst` with DATABASE_URL on a disposable PostgreSQL instance with schema creation privileges. The one-time Render run on ead338a used a temporary schema, separate loopback API, one signed customer per request, unique keys, and a fresh event per stage. Outbox writes were enabled and email processing disabled. Three rounds alternated which mode ran first. Each mode stopped at its first imperfect stage in each round. Missing stages were never attempted. The application and generator shared resources. Public ingress, login and event updates are excluded.
 
 A 15-second client timeout differs from the five-second pool acquisition limit. HTTP 5xx alone cannot establish the underlying cause. Latency includes unsuccessful calls. After imperfect bursts the runner waited 18 seconds and checked committed keys and inventory, then replayed up to three failed requests with known commits. A later commit beyond that window remains possible. Original public runs used different settings. Do not interpolate their breaking points using this series.
 
@@ -197,7 +199,7 @@ The extended run is in benchmarks/render-extended.json. Requests used a 15-secon
 | 300 | 81 / 219 | 300 / 0 | 15102 ms | 12827 ms |
 | 500 | 86 / 414 | 0 / 500 | 15694 ms | 17105 ms |
 
-The first tested stage with errors was 300 for baseline and 500 for optimized. These are observed burst results, not precise capacity limits. At 300 the optimized version returned all 300 successes. Some requests committed after the client stopped waiting. The inventory snapshots in the JSON were taken immediately after responses and can lag ongoing transactions. Retrying with the same idempotency key is essential.
+The first tested stage with errors was 300 for baseline and 500 for optimized. These are observed burst results, not precise capacity limits. At 300 the optimized version returned all 300 successes. At 300 baseline requests the immediate snapshot showed 291 tickets sold versus 81 acknowledged bookings. The exact commit times relative to the client deadline were not recorded. The inventory snapshots in the JSON were taken immediately after responses and can lag ongoing transactions. Retrying with the same idempotency key is essential.
 
 This test excludes email jobs and uses one customer identity. The hosted load generator shares resources with the API. A separate load generator, repeated runs, sustained traffic and event-update load would provide stronger capacity evidence. Benchmark access has been disabled following the run.
 
