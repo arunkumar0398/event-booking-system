@@ -89,28 +89,3 @@ function shutdown(){
 }
 process.once('SIGTERM',shutdown);
 process.once('SIGINT',shutdown);
-// Short-lived trial deployment. Only aggregate measurements are returned.
-import {spawn} from 'node:child_process';
-if(process.env.RENDER_EXTERNAL_URL==='https://event-booking-system-c3mw.onrender.com' &&
-   Date.now()<Date.parse('2026-12-20T11:50:00Z')){
-  const report={rows:[],cleaned:false,exit:null};
-  app.get('/trial-summary',(_,res)=>res.set('Cache-Control','no-store').json(report));
-  setTimeout(()=>{
-    const run=spawn(process.execPath,['scripts/isolated.js','--overload'],{
-      env:{PATH:process.env.PATH,DATABASE_URL:process.env.DATABASE_URL},stdio:['ignore','pipe','ignore']
-    });
-    let buf='';
-    run.stdout.on('data',data=>{
-      buf+=data;
-      const lines=buf.split('\n');
-      buf=lines.pop();
-      for(const line of lines){
-        if(line.startsWith('BURST_DATA '))report.rows.push(JSON.parse(line.slice(11)));
-        if(line==='ISOLATED_CLEANUP complete')report.cleaned=true;
-      }
-    });
-    run.on('close',code=>{report.exit=code;console.log('Trial complete',code,report.cleaned);});
-  },10000);
-}
-
-

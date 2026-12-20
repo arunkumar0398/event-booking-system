@@ -39,6 +39,22 @@ Run `node scripts/isolated.js --admission` with DATABASE_URL in a disposable env
 
 The control completed 622/750 requests (82.9%). All 128 HTTP 500s in this trial matched pending pool acquisition timeouts. Bounded admission completed 750/750 (100%), with zero observed pool waiters. The median run p95 for total latency rose from 7,699 to 7,947 ms (+3.2%). Control latency includes failed requests. Zero milliseconds indicates rounding. The main gain was completion rate. All six inventory checks matched, and the trial schema was removed. This validates bursts of 250 in these conditions. It establishes neither a maximum nor a public-network guarantee.
 
+### Overload at 300, 400 and 500 customers
+
+[Raw Render results](benchmarks/render-overload.json) from c4ebd97. Run `node scripts/isolated.js --overload` with DATABASE_URL on disposable PostgreSQL. Three rounds rotated the stage order. Each burst used distinct signed customers, a fresh event with sufficient inventory, and one ticket per request. The loopback API and load generator shared Render resources. Outbox writes were enabled with email delivery disabled. A 15-second client deadline applied. For transport errors the runner waited an additional 18 seconds before checking committed keys. The runner did not retry 503s. The table gives the median of the three successful-request p95 values to avoid counting fast rejections as faster bookings.
+
+| Requests per burst | Bookings by round | HTTP 201 | HTTP 503 | Success rate | Successful p95 |
+|---:|---|---:|---:|---:|---:|
+| 300 | 277, 269, 284 | 830 | 70 | 92.2% | 7518 ms |
+| 400 | 274, 278, 272 | 824 | 376 | 68.7% | 9628 ms |
+| 500 | 264, 284, 274 | 822 | 678 | 54.8% | 10925 ms |
+
+![Booking outcomes by burst size, including the previous 250-customer bounded trial](benchmarks/overload.svg)
+
+The earlier bounded trial completed 750 of 750 requests at 250 customers. All three 300-customer bursts saw rejections, making 300 the first tested size with overload after admission was enabled. The precise threshold varies with arrival timing. Eight active and 256 waiting requests can coexist. More than 264 bookings can complete in a burst because slots reopen as requests finish.
+
+Across the nine larger bursts, 2,476 of 3,600 requests booked tickets. All 1,124 rejected requests received HTTP 503 with Retry-After of two seconds due to a full queue. None had a matching booking. No HTTP 500s, transport failures or pool waiters were observed. Inventory reconciled at every stage. The temporary schema was removed. These results describe single attempts on the Render host and exclude public ingress and retry traffic.
+
 ### Earlier hosted bursts before admission
 
 ![HTTP 201 success by concurrency](benchmarks/render-bursts.svg)

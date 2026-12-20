@@ -48,3 +48,25 @@ test('default limits allow eight active and 256 waiting',async()=>{
   await Promise.all(pending);
   assert.deepEqual(order,Array.from({length:256},(_,i)=>i));
 });
+
+test('overflow returns Retry-After before DB access and permits a later retry',async()=>{
+  const response=()=>Object.assign(new EventEmitter(),{
+    locals:{},app:{locals:{}},set(key,value){this[key]=value;}
+  });
+  let connections=0;
+  const pool={waitingCount:0,async connect(){
+    connections++;
+    return {release(){}};
+  }};
+  const active=await Promise.all(Array.from({length:8},()=>acquireBooking(pool,response())));
+  const waiting=Array.from({length:256},()=>acquireBooking(pool,response()).then(h=>h.done()));
+  const busy=response();
+  await assert.rejects(acquireBooking(pool,busy),{status:503,reason:'full'});
+  assert.equal(busy['Retry-After'],'2');
+  assert.equal(connections,8);
+  active.forEach(h=>h.done());
+  await Promise.all(waiting);
+  const retry=await acquireBooking(pool,response());
+  retry.done();
+  assert.equal(connections,265);
+});
